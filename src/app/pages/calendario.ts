@@ -66,6 +66,9 @@ interface Dia {
                   }
                 </div>
               } @else {
+                @for (c of contasFora(x.data); track c.tipo + c.ref_id) {
+                  <a class="it" routerLink="/contas"><i class="pt" [class.pago]="c.pago"></i><span class="t">{{ c.descricao }}</span><span class="v neg">{{ c.valor | brl }}</span></a>
+                }
                 <button class="link" type="button" (click)="s.mes.set(x.mes)">Ver <span class="cap">{{ x.mes | mes }}</span></button>
               }
             </section>
@@ -273,6 +276,8 @@ export default class Calendario {
       return { data, dia: Number(data.slice(8)), nome: DIAS[i], mes: inicioMes(data), d: porData.get(data) ?? null };
     });
   });
+  /** dia do mês seguinte na semana da virada: pelo menos o que vence */
+  protected contasFora = (data: string) => this.s.contasSeguinte().filter((c) => c.vencimento === data && !c.beneficio_id);
   protected totalSemana = computed(() => soma(this.semana(), (x) => x.d?.gasto ?? 0));
   protected rotuloSemana = computed(() => {
     const ini = parse(this.semIni());

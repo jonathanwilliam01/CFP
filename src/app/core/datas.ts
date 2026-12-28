@@ -96,6 +96,13 @@ export function mesFatura(data: string, c: Ciclo) {
 /** Primeiro dia de compra que cai na fatura `mes` (inverso de mesFatura) */
 export const inicioFatura = (mes: string, c: Ciclo) => fechamentoFatura(addMeses(mes, -1), c);
 
+/** Data da compra ajustada para cair na fatura `mes` (a do arquivo do banco) */
+export function dataNaFatura(data: string, mes: string, c: Ciclo) {
+  const m = mesFatura(data, c);
+  if (m === mes) return data;
+  return m < mes ? inicioFatura(mes, c) : addDias(fechamentoFatura(mes, c), -1);
+}
+
 /** Domingo de Páscoa (algoritmo de Meeus) */
 function pascoa(ano: number) {
   const a = ano % 19, b = Math.floor(ano / 100), c = ano % 100;

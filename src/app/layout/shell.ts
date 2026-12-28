@@ -86,6 +86,14 @@ import { Menus, PRINCIPAIS } from './menu';
         <app-icon name="add" [size]="20" /><span class="r">Lançamento</span>
       </button>
       <nav>
+        @for (m of principais; track m.rota) {
+          <a [routerLink]="m.rota" routerLinkActive="on" #rla="routerLinkActive" [routerLinkActiveOptions]="{ exact: m.rota === '/' }" [attr.aria-label]="m.rotulo" (mouseenter)="dica($event, m.rotulo)" (mouseleave)="tip.set(null)">
+            <app-icon [name]="m.icone" [fill]="rla.isActive" /><span class="r">{{ m.rotulo }}</span>
+            @if (badge(m.rota); as n) {
+              <span class="n">{{ n }}</span>
+            }
+          </a>
+        }
         @if (menus.favoritos().length) {
           <div class="grupo"><span class="r">Favoritos</span></div>
           @for (m of menus.favoritos(); track m.rota) {
@@ -100,18 +108,10 @@ import { Menus, PRINCIPAIS } from './menu';
             </div>
           }
         }
-        <div class="grupo"><span class="r">Principal</span></div>
-        @for (m of principais; track m.rota) {
-          <a [routerLink]="m.rota" routerLinkActive="on" #rla="routerLinkActive" [routerLinkActiveOptions]="{ exact: m.rota === '/' }" [attr.aria-label]="m.rotulo" (mouseenter)="dica($event, m.rotulo)" (mouseleave)="tip.set(null)">
-            <app-icon [name]="m.icone" [fill]="rla.isActive" /><span class="r">{{ m.rotulo }}</span>
-            @if (badge(m.rota); as n) {
-              <span class="n">{{ n }}</span>
-            }
-          </a>
-        }
         @for (g of menus.visiveis(); track g.nome) {
           <div class="grupo"><span class="r">{{ g.nome }}</span></div>
           @for (m of g.itens; track m.rota) {
+            @if (m.rota !== '/cartoes') {
             <div class="item">
               <a [routerLink]="m.rota" routerLinkActive="on" #rla="routerLinkActive" [attr.aria-label]="m.rotulo" (mouseenter)="dica($event, m.rotulo)" (mouseleave)="tip.set(null)">
                 <app-icon [name]="m.icone" [fill]="rla.isActive" /><span class="r">{{ m.rotulo }}</span>
@@ -121,6 +121,7 @@ import { Menus, PRINCIPAIS } from './menu';
               </a>
               <button type="button" class="fav" (click)="menus.alternarFavorito(m.rota)" [attr.aria-label]="'Favoritar ' + m.rotulo" title="Favoritar: vai para o topo do menu"><app-icon name="star" [size]="16" /></button>
             </div>
+            }
             @if (m.rota === '/config') {
               <button type="button" class="recolher" (click)="tour.iniciar()" aria-label="Passo a passo" (mouseenter)="dica($event, 'Passo a passo')" (mouseleave)="tip.set(null)">
                 <app-icon name="tour" /><span class="r">Passo a passo</span>
@@ -175,6 +176,9 @@ import { Menus, PRINCIPAIS } from './menu';
         @if (podeFalar) {
           <button type="button" role="menuitem" class="voz" (click)="menuLanc.set(false); lancar.porVoz()"><app-icon name="mic" [size]="20" [fill]="true" />Falar o gasto</button>
         }
+        @if (menus.botao('calc')) {
+          <button type="button" role="menuitem" (click)="menuLanc.set(false); calc.set(true)"><app-icon name="calculate" [size]="20" />Calculadora</button>
+        }
         @for (o of opcoes; track o.rotulo) {
           <button type="button" role="menuitem" (click)="abrirComo(o.modo, o.fixa)"><app-icon [name]="o.icone" [size]="20" />{{ o.rotulo }}</button>
         }
@@ -206,11 +210,22 @@ import { Menus, PRINCIPAIS } from './menu';
     <app-calculadora [(open)]="calc" />
 
     <nav class="nav">
+      <div class="tres">
       <a routerLink="/" routerLinkActive="on" #r1="routerLinkActive" [routerLinkActiveOptions]="{ exact: true }"><app-icon name="home" [fill]="r1.isActive" /><span>Início</span></a>
       <a routerLink="/gastos" routerLinkActive="on" #r2="routerLinkActive"><app-icon name="receipt_long" [fill]="r2.isActive" /><span>Gastos</span></a>
+      <a routerLink="/cartoes" routerLinkActive="on" #r5="routerLinkActive"><app-icon name="credit_card" [fill]="r5.isActive" /><span>Cartões</span></a>
+      </div>
       <span class="gap"></span>
-      <a routerLink="/contas" routerLinkActive="on" #r3="routerLinkActive"><app-icon name="calendar_month" [fill]="r3.isActive" /><span>Contas</span></a>
-      <a routerLink="/mais" routerLinkActive="on" #r4="routerLinkActive"><app-icon name="apps" [fill]="r4.isActive" /><span>Mais</span></a>
+      <div class="tres">
+        <a routerLink="/contas" routerLinkActive="on" #r3="routerLinkActive"><app-icon name="calendar_month" [fill]="r3.isActive" /><span>Contas</span></a>
+        @if (menus.botao('chat') && s.membros().length > 1) {
+          <a routerLink="/chat" routerLinkActive="on" #r6="routerLinkActive"><app-icon name="chat" [fill]="r6.isActive" /><span>Chat</span>
+            @if (chat.naoLidas(); as n) { <span class="dot">{{ n }}</span> }</a>
+        } @else {
+          <a routerLink="/entradas" routerLinkActive="on" #r7="routerLinkActive"><app-icon name="payments" [fill]="r7.isActive" /><span>Entradas</span></a>
+        }
+        <a routerLink="/mais" routerLinkActive="on" #r4="routerLinkActive"><app-icon name="apps" [fill]="r4.isActive" /><span>Mais</span></a>
+      </div>
     </nav>
 
     <app-lancar />
@@ -269,6 +284,9 @@ import { Menus, PRINCIPAIS } from './menu';
       color: var(--ink-3); font-size: 0.7rem; font-weight: 700;
     }
     .nav a.on { color: var(--primary); }
+    .tres { flex: 1; min-width: 0; display: flex; }
+    .nav a { position: relative; min-width: 0; }
+    .nav .dot { top: 8px; right: calc(50% - 20px); }
     .gap { width: 76px; flex-shrink: 0; }
     .fab {
       position: fixed; z-index: 31; left: 50%; transform: translateX(-50%);
@@ -318,6 +336,8 @@ import { Menus, PRINCIPAIS } from './menu';
     .calc-fab { width: 42px; height: 42px; cursor: pointer; background: var(--card); box-shadow: 0 4px 12px rgb(0 0 0 / 0.14); }
     .calc-fab.on { background: var(--primary); color: var(--primary-ink); }
     .chat-fab .dot { top: -2px; right: -2px; border-color: var(--primary-soft); }
+    /* no celular cobriam valores: calculadora e voz ficam no +, chat na barra */
+    @media (max-width: 1023.98px) { .fabs { display: none; } }
     .bell.on { color: var(--primary); }
     .pop-back { position: fixed; inset: 0; z-index: 19; }
     .pop {
@@ -414,7 +434,7 @@ export class Shell {
 
   protected privado = privado;
   protected alternarPrivado = alternarPrivado;
-  protected principais = PRINCIPAIS;
+  protected principais = [...PRINCIPAIS.slice(0, 3), { rota: '/cartoes', icone: 'credit_card', rotulo: 'Cartões' }, ...PRINCIPAIS.slice(3)];
   protected menus = inject(Menus);
   protected calc = signal(false);
   /** popover do topo aberto */

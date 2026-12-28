@@ -535,6 +535,11 @@ input[type='color'] {
   .page.larga { max-width: 1240px; }
 }
 
+// tabela larga: deixa a coluna dos botões flutuantes livre, senão cobrem os valores
+@media (min-width: 1024px) and (max-width: 1599px) {
+  .page.larga { padding-right: 96px; }
+}
+
 // Resumo → PDF: só o conteúdo da página, fundo branco
 @media print {
   /* tema escuro ou colorido sai claro no papel */

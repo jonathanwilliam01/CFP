@@ -2,9 +2,9 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { addDias, addMeses, diaNoMes, fechamentoFatura, hoje, inicioFatura, mesFatura, nomeMes } from '../core/datas';
+import { addDias, addMeses, dataNaFatura, diaNoMes, fechamentoFatura, hoje, inicioFatura, mesFatura, nomeMes } from '../core/datas';
 import { LinhaBanco, conciliar } from '../core/conciliar';
-import { ItemExtrato, lerExtrato, palpiteCategoria } from '../core/extrato';
+import { ItemExtrato, faturaDoArquivo, lerExtrato, palpiteCategoria } from '../core/extrato';
 import { BrlPipe, DiaPipe, MesPipe, moeda, parseValor, soma } from '../core/formato';
 import { faturaDoMes, fixasNaFatura, porCategoria } from '../core/financas';
 import { FaturaConferida, Gasto, Pagamento } from '../core/models';
@@ -14,12 +14,13 @@ import { normalizar, regraPara } from '../core/texto';
 import { Icon } from '../shared/icon';
 import { Moeda } from '../shared/moeda';
 import { Toast } from '../shared/toast';
+import { AlvoFixa, ValorFixa } from '../shared/valor-fixa';
 
 type Fixa = ReturnType<typeof fixasNaFatura>[number];
 const TARIFA = /\biof\b|juros|anuidade|tarifa|encargo|multa/i;
 
 @Component({
-  imports: [DatePipe, FormsModule, RouterLink, BrlPipe, DiaPipe, MesPipe, Icon, Moeda],
+  imports: [DatePipe, FormsModule, RouterLink, BrlPipe, DiaPipe, MesPipe, Icon, Moeda, ValorFixa],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -59,36 +60,6 @@ const TARIFA = /\biof\b|juros|anuidade|tarifa|encargo|multa/i;
         </div>
 
         <section class="card">
-          <div class="card-head"><h2>Composição</h2></div>
-          @if (anterior()) {
-            <div class="lin"><span>Saldo da fatura anterior <span class="badge alerta">Pago em parte</span></span><b class="num">{{ anterior() | brl }}</b></div>
-          }
-          @for (b of blocos(); track b.k) {
-            @if (b.itens.length) {
-              <details class="bloco">
-                <summary><app-icon [name]="b.i" [size]="18" /><span class="grow">{{ b.r }} <span class="muted small">({{ b.itens.length }})</span></span><b class="num">{{ b.total | brl }}</b></summary>
-                @for (g of b.itens; track g.id) {
-                  <div class="it">
-                    <span class="grow">{{ g.descricao }}@if (g.parcela) { <span class="badge">parcela {{ g.parcela }}</span> }@if (g.informado) { <span class="badge info">valor do mês</span> }<br /><span class="small muted">{{ g.data | dia }}</span></span>
-                    <span class="num">{{ g.valor | brl }}</span>
-                  </div>
-                }
-              </details>
-            }
-          }
-          @if (!gastos().length && !fixas().length && !anterior()) { <p class="muted small">Nada nesta fatura.</p> }
-          @if (cats().length) {
-            <h3 class="small muted">Por categoria</h3>
-            @for (x of cats(); track x.id) {
-              <div class="cat">
-                <span class="grow">{{ x.nome }}</span><span class="num small">{{ x.total | brl }}</span>
-                <div class="bar"><i [style.width.%]="x.pct" [style.background]="x.cor"></i></div>
-              </div>
-            }
-          }
-        </section>
-
-        <section class="card">
           <div class="card-head"><h2>Conferir com o banco</h2></div>
           <p class="small muted">Exporte a fatura no app do banco (Nubank: Fatura → Exportar, CSV) e abra aqui. O CFP casa linha a linha e mostra o que corrigir.</p>
           <div class="acoes">
@@ -108,6 +79,13 @@ const TARIFA = /\biof\b|juros|anuidade|tarifa|encargo|multa/i;
             </div></div>
           }
 
+          @if (incompleto(); as ate) {
+            <div class="aviso alerta"><app-icon class="i" name="hourglass_top" /><div>
+              <div class="t">Esse arquivo vai só até {{ dm(ate) }}</div>
+              <div class="s">A fatura vai até {{ dm(periodo().fim) }}: o que aparece como "só no CFP" pode estar certo. Exporte de novo antes de lançar ajuste.</div>
+            </div></div>
+          }
+
           @if (diferenca() !== null) {
             <div class="lin"><span class="muted">No banco</span><b class="num">{{ totalBanco() | brl }}</b></div>
             <div class="lin"><span class="muted">No CFP{{ banco() ? '' : ' (com saldo anterior)' }}</span><b class="num">{{ (banco() ? total() - anterior() : total()) | brl }}</b></div>
@@ -115,7 +93,7 @@ const TARIFA = /\biof\b|juros|anuidade|tarifa|encargo|multa/i;
               <div class="aviso alerta"><app-icon class="i" [name]="d > 0 ? 'playlist_add' : 'playlist_remove'" /><div>
                 <div class="t">{{ d > 0 ? 'Faltam ' + (d | brl) + ' no CFP' : 'O CFP tem ' + (-d | brl) + ' a mais' }}</div>
                 <div class="s">{{ banco() ? 'Corrija abaixo. Se sobrar diferença (IOF, juros, arredondamento), lance como ajuste.' : 'Abra o arquivo da fatura para achar a diferença ou lance como ajuste.' }}</div>
-                <button type="button" class="btn ghost sm" [disabled]="ocupado()" (click)="ajuste(d)">Lançar ajuste de {{ d | brl }}</button>
+                @if (!incompleto()) { <button type="button" class="btn ghost sm" [disabled]="ocupado()" (click)="ajuste(d)">Lançar ajuste de {{ d | brl }}</button> }
               </div></div>
             } @else {
               <div class="aviso sucesso"><app-icon class="i" name="check_circle" /><div><div class="t">Bate com o banco</div></div></div>
@@ -142,6 +120,12 @@ const TARIFA = /\biof\b|juros|anuidade|tarifa|encargo|multa/i;
                     <span class="grow">{{ b.descricao }}@if (b.parcela) { <span class="badge">{{ b.parcela }}/{{ b.parcelas }}</span> }<br /><span class="small muted">{{ b.data | dia }} · {{ b.titulo }}</span></span>
                     <span class="num">{{ b.valor | brl }}</span>
                     <button type="button" class="btn ghost sm" [disabled]="ocupado()" (click)="lancar([b])">Lançar</button>
+                    @if (!b.parcela && b.valor > 0 && r.fixasSobram.length) {
+                      <select class="ehfixa" aria-label="É uma conta fixa?" [disabled]="ocupado()" (change)="ehFixa(b, $any($event.target).value)">
+                        <option value="">É uma conta fixa?</option>
+                        @for (f of r.fixasSobram; track f.id) { <option [value]="f.id">{{ f.descricao }}</option> }
+                      </select>
+                    }
                   </div>
                 }
               </div>
@@ -201,7 +185,39 @@ const TARIFA = /\biof\b|juros|anuidade|tarifa|encargo|multa/i;
             }
           }
         </section>
+
+        <section class="card">
+          <div class="card-head"><h2>Composição</h2></div>
+          @if (anterior()) {
+            <div class="lin"><span>Saldo da fatura anterior <span class="badge alerta">Pago em parte</span></span><b class="num">{{ anterior() | brl }}</b></div>
+          }
+          @for (b of blocos(); track b.k) {
+            @if (b.itens.length) {
+              <details class="bloco">
+                <summary><app-icon [name]="b.i" [size]="18" /><span class="grow">{{ b.r }} <span class="muted small">({{ b.itens.length }})</span></span><b class="num">{{ b.total | brl }}</b></summary>
+                @for (g of b.itens; track g.id) {
+                  <div class="it">
+                    <span class="grow">{{ g.descricao }}@if (g.parcela) { <span class="badge">parcela {{ g.parcela }}</span> }@if (g.informado) { <span class="badge info">valor do mês</span> }<br /><span class="small muted">{{ g.data | dia }}</span></span>
+                    <span class="num">{{ g.valor | brl }}</span>
+                    @if (b.k === 'fixas') { <button type="button" class="btn ghost icon sm" (click)="editarFixa(g.id)" [attr.aria-label]="'Valor de ' + g.descricao + ' neste mês'"><app-icon name="edit" [size]="16" /></button> }
+                  </div>
+                }
+              </details>
+            }
+          }
+          @if (!gastos().length && !fixas().length && !anterior()) { <p class="muted small">Nada nesta fatura.</p> }
+          @if (cats().length) {
+            <h3 class="small muted">Por categoria</h3>
+            @for (x of cats(); track x.id) {
+              <div class="cat">
+                <span class="grow">{{ x.nome }}</span><span class="num small">{{ x.total | brl }}</span>
+                <div class="bar"><i [style.width.%]="x.pct" [style.background]="x.cor"></i></div>
+              </div>
+            }
+          }
+        </section>
       }
+      <app-valor-fixa [(alvo)]="valorFixa" (salvo)="recarregar()" />
     </div>
   `,
   styles: `
@@ -216,7 +232,9 @@ const TARIFA = /\biof\b|juros|anuidade|tarifa|encargo|multa/i;
     .bloco summary { display: flex; align-items: center; gap: 8px; padding: 8px 0; cursor: pointer; list-style: none; }
     .bloco summary::-webkit-details-marker { display: none; }
     .bloco[open] summary { border-bottom: 1px solid var(--line); }
-    .it { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+    .ehfixa { flex: 1 1 100%; min-height: 36px; padding: 4px 8px; }
+    .link { border: 0; background: none; padding: 0; font: inherit; color: var(--primary); text-decoration: underline; cursor: pointer; }
+    .it { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
     .it:last-child { border-bottom: 0; }
     .it .grow { overflow-wrap: anywhere; }
     .cat { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; margin: 6px 0; }
@@ -245,6 +263,7 @@ export default class FaturaPage {
   });
 
   protected gastos = signal<Gasto[]>([]);
+  protected valorFixa = signal<AlvoFixa | null>(null);
   private pags = signal<Pagamento[]>([]);
   protected banco = signal<LinhaBanco[] | null>(null);
   protected arquivo = signal('');
@@ -302,6 +321,13 @@ export default class FaturaPage {
     const app = b ? this.total() - this.anterior() : this.total();
     const d = Math.round((this.totalBanco() - app) * 100) / 100;
     return Math.abs(d) >= 0.01 ? d : 0;
+  });
+  /** última data do arquivo, quando para bem antes do fim da fatura */
+  protected incompleto = computed(() => {
+    const b = this.banco();
+    if (!b?.length || !this.c()) return null;
+    const ate = b.reduce((m, x) => (x.data > m ? x.data : m), '');
+    return ate < addDias(this.periodo().fim, -7) ? ate : null;
   });
   /** fatura mais comum entre as compras novas do arquivo (parcela 2+ o Nubank data no fechamento) */
   protected outraFatura = computed(() => {
@@ -365,6 +391,12 @@ export default class FaturaPage {
     try {
       const { itens } = lerExtrato(await f.text());
       if (!itens.length) throw new Error('Nenhum lançamento no arquivo');
+      // o nome do arquivo do Nubank diz o cartão e o mês
+      const a = faturaDoArquivo(f.name, this.s.cartoesAtivos());
+      if (a) {
+        this.cartaoId.set(a.cartao.id);
+        this.irPara(a.mes);
+      }
       this.banco.set(itens.map((x) => ({ ...x, descricao: this.regra(x)?.descricao ?? x.descricao })));
       this.arquivo.set(f.name);
     } catch (e) {
@@ -372,15 +404,26 @@ export default class FaturaPage {
     }
   }
 
+  editarFixa(id: string) {
+    const f = this.fixas().find((x) => x.id === id);
+    if (f) this.valorFixa.set({ rec: f.rec, mes: this.mes(), valor: f.valor, informado: f.informado });
+  }
+
+  recarregar() {
+    this.carregar();
+  }
+
+  /** A linha do banco é a conta fixa: o valor dela vale neste mês, sem lançar gasto */
+  ehFixa(b: LinhaBanco, id: string) {
+    const f = this.fixas().find((x) => x.id === id);
+    if (!f) return;
+    this.banco.update((l) => l?.map((x) => (x === b ? { ...x, descricao: f.descricao } : x)) ?? null);
+    return this.valorDoMes(f, b);
+  }
+
   private regra(x: Pick<ItemExtrato, 'titulo'> & Partial<Pick<ItemExtrato, 'chave'>>) {
     const regras = this.s.regras();
     return regras.find((r) => r.termo === x.chave) ?? regraPara(x.titulo, regras);
-  }
-
-  /** Data que cai nesta fatura: a do banco ou, se for de outro ciclo (parcela, IOF), o início da fatura */
-  private dataNaFatura(data: string) {
-    const c = this.c()!;
-    return mesFatura(data, c) === this.mes() ? data : inicioFatura(this.mes(), c);
   }
 
   private async rodar(f: () => Promise<unknown>, ok: string) {
@@ -407,7 +450,7 @@ export default class FaturaPage {
         descricao: parcelar || !b.parcela ? b.descricao : `${b.descricao} (${b.parcela}/${b.parcelas})`,
         categoria_id: r ? r.categoria_id : TARIFA.test(b.titulo) && tarifa ? tarifa : (recentes.get(b.descricao.toLowerCase()) ?? palpiteCategoria(b.titulo, this.s.catGasto())),
         valor: b.valor,
-        data: this.dataNaFatura(b.data),
+        data: dataNaFatura(b.data, this.mes(), c),
         forma: 'cartao',
         cartao_id: c.id,
         parcelar,

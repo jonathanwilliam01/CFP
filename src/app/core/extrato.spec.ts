@@ -1,4 +1,4 @@
-import { dataIso, lerExtrato, palpiteCategoria } from './extrato';
+import { dataIso, faturaDoArquivo, lerExtrato, palpiteCategoria } from './extrato';
 import { Categoria } from './models';
 
 describe('lerExtrato', () => {
@@ -68,5 +68,15 @@ describe('palpiteCategoria', () => {
     expect(palpiteCategoria('Posto Ipiranga', cats)).toBe('g');
     expect(palpiteCategoria('Supermercado Dia', cats)).toBe('m');
     expect(palpiteCategoria('Coisa', cats)).toBeNull();
+  });
+});
+
+describe('faturaDoArquivo', () => {
+  const cartoes = [{ nome: 'Nubank Joi', vencimento_dia: 7 }, { nome: 'Mercado pago', vencimento_dia: 20 }, { nome: 'Nubank Elly', vencimento_dia: 20 }];
+
+  it('o vencimento no nome do arquivo escolhe o cartão e a fatura', () => {
+    expect(faturaDoArquivo('Nubank_2026-11-07.csv', cartoes)).toEqual({ cartao: cartoes[0], mes: '2026-11-01' });
+    expect(faturaDoArquivo('Nubank_2027-01-20.csv', cartoes)?.cartao.nome).toBe('Nubank Elly');
+    expect(faturaDoArquivo('extrato.csv', cartoes)).toBeNull();
   });
 });

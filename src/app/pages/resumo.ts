@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { RouterLink } from '@angular/router';
 import { nomeMes } from '../core/datas';
 import { ativaNoMes, creditoBeneficios, dataEntrada, porCategoria } from '../core/financas';
-import { BrlPipe, DiaPipe, MesPipe, PrivPipe, baixarCsv, csvData, csvTexto, csvValor, moeda, pct, soma } from '../core/formato';
+import { BrlPipe, DiaPipe, MesPipe, PrivPipe, baixarCsv, csvData, csvTexto, csvValor, moeda, pct, soma, variacao as variacaoTxt } from '../core/formato';
 import { Insights } from '../core/insights';
 import { Gasto } from '../core/models';
 import { Store } from '../core/store';
@@ -86,7 +86,7 @@ import { Fatia, Fluxo } from '../shared/graficos';
             </div>
             <div class="v">{{ c.total | brl }}
               @if (c.var !== null) {
-                <div class="s" [class.neg]="c.var > 0" [class.pos]="c.var < 0">{{ c.var > 0 ? '▲' : '▼' }} {{ c.var > 0 ? c.var : -c.var }}%</div>
+                <div class="s" [class.neg]="c.var > 0" [class.pos]="c.var < 0">{{ c.varTxt }}</div>
               } @else {
                 <div class="s">novo</div>
               }
@@ -185,7 +185,7 @@ export default class Resumo {
       .slice(0, 6)
       .map((c) => {
         const a = ant.get(c.id);
-        return { ...c, var: a ? Math.round((c.total / a - 1) * 100) : null };
+        return { ...c, var: a ? Math.round((c.total / a - 1) * 100) : null, varTxt: a ? variacaoTxt(c.total, a) : '' };
       });
   });
 

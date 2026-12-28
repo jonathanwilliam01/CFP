@@ -1,9 +1,9 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { addMeses, diffDias, hoje, mesAtual, nomeMes } from '../core/datas';
+import { addDias, addMeses, diffDias, hoje, mesAtual, nomeMes } from '../core/datas';
 import { Recebimento, Transferencia, creditoBeneficios, noMes, parcelasDoMes, porCategoria, proximoRecebimento, ritmoMes, saldoBeneficio, saldoDiario, variacaoGastos } from '../core/financas';
-import { BrlPipe, DiaPipe, MesPipe, PrivPipe, moeda, pct, soma } from '../core/formato';
+import { BrlPipe, DiaPipe, MesPipe, PrivPipe, moeda, pct, soma, variacao } from '../core/formato';
 import { Insights } from '../core/insights';
 import { Store } from '../core/store';
 import { Avatar } from '../shared/avatar';
@@ -23,7 +23,7 @@ import { PrimeirosPassos } from '../shared/primeiros-passos';
     <div class="page">
       <section class="saldo">
         <div class="topo">
-          <small [title]="variacaoTxt()">Saldo previsto do mês</small>
+          <small [title]="variacaoTxt()">Saldo previsto de {{ nomeDoMes() }}</small>
           <span class="acoes-topo">
             @if (temBenef()) {
               <button type="button" class="modo" (click)="alternarBenef()">{{ comBenef() ? 'Com benefícios' : 'Só dinheiro' }}<span aria-hidden="true">⇄</span></button>
@@ -125,12 +125,17 @@ import { PrimeirosPassos } from '../shared/primeiros-passos';
           <section class="card" bloco="proximas">
             <div class="card-head"><h2>Próximas contas</h2><a routerLink="/contas" class="small">Ver todas</a></div>
             <div class="list">
-              @for (c of proximas(); track c.ref_id) {
+              @for (d of proximas(); track d.data; let primeiro = $first) {
+              <details [open]="primeiro">
+              <summary class="dia"><span>Vence {{ dm(d.data) }} · {{ d.itens.length }} {{ d.itens.length === 1 ? 'conta' : 'contas' }}@if (status(d.data)) { · <span [class]="'st ' + status(d.data)">{{ rotulo(d.data) }}</span> }</span><b class="num">{{ d.total | brl }}</b></summary>
+              @for (c of d.itens; track c.tipo + c.ref_id + c.mes) {
                 <a class="row" routerLink="/contas">
                   <span class="ico" [style.background]="c.cor + '22'" [style.color]="c.cor"><app-icon [name]="c.icone" /></span>
-                  <div class="grow"><div class="t">{{ c.descricao }}</div><div class="s">{{ c.vencimento | dia }}@if (status(c.vencimento)) { · <span [class]="'st ' + status(c.vencimento)">{{ rotulo(c.vencimento) }}</span> }</div></div>
+                  <div class="grow"><div class="t">{{ c.descricao }}</div></div>
                   <span class="v">{{ c.valor | brl }}</span>
                 </a>
+              }
+              </details>
               }
             </div>
           </section>
@@ -152,7 +157,7 @@ import { PrimeirosPassos } from '../shared/primeiros-passos';
                     <div class="grow">
                       <div class="l"><b>{{ c.nome }}</b><span class="num">{{ c.total | brl }}</span></div>
                       <div class="l s"><span>{{ c.pct }}%</span>
-                        @if (c.var !== null) { <span [class.neg]="c.var > 0" [class.pos]="c.var < 0">{{ c.var > 0 ? '▲' : '▼' }} {{ c.var > 0 ? c.var : -c.var }}%</span> } @else { <span>novo</span> }
+                        @if (c.var !== null) { <span [class.neg]="c.var > 0" [class.pos]="c.var < 0">{{ c.varTxt }}</span> } @else { <span>novo</span> }
                       </div>
                       <div class="bar"><i [style.width.%]="c.pct" [style.background]="c.cor"></i></div>
                     </div>
@@ -200,7 +205,7 @@ import { PrimeirosPassos } from '../shared/primeiros-passos';
         <section class="card" bloco="ultimos">
           <div class="card-head"><h2>Últimos gastos</h2><a routerLink="/gastos" class="small">Ver todos</a></div>
           <div class="list">
-            @for (g of s.gastosMes().slice(0, 5); track g.id) {
+            @for (g of ultimos(); track g.id) {
               @if (s.livreDeOutro(g)) {
                 <div class="row">
                   <span class="ico"><app-icon name="lock" /></span>
@@ -317,7 +322,7 @@ import { PrimeirosPassos } from '../shared/primeiros-passos';
     .pago .bar { background: var(--hero-trilho); }
     .pago .bar i { background: var(--hero-barra); }
     .receb { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding: 6px 10px; border-radius: 12px; background: var(--hero-glass); color: inherit; font-size: 0.78rem; font-weight: 600; }
-    .receb span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .receb span { flex: 1; min-width: 0; }
     .prev small { flex-shrink: 0; opacity: 0.85; font-weight: 600; }
     .prev.neg b { color: var(--hero-desce); }
     .meta { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; color: inherit; font-size: 0.75rem; font-weight: 600; opacity: 0.9; }
@@ -376,6 +381,16 @@ import { PrimeirosPassos } from '../shared/primeiros-passos';
     .dica .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }
     .dica .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .li { display: inline-flex; align-items: center; gap: 4px; }
+    .dia { display: flex; align-items: center; gap: 6px; padding: 10px 0; font-size: 0.85rem; font-weight: 700; color: var(--ink-2); cursor: pointer; list-style: none; }
+    .dia::-webkit-details-marker { display: none; }
+    .dia span { flex: 1; min-width: 0; }
+    .dia::after { content: 'expand_more'; font-family: 'Material Symbols Rounded'; font-weight: 400; font-size: 20px; color: var(--ink-3); }
+    details[open] > .dia::after { content: 'expand_less'; }
+    @media (min-width: 1200px) {
+      .page { max-width: 1240px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+      .page > * { grid-column: 1 / -1; }
+      .page > .grupo { grid-column: auto; }
+    }
     @media (max-width: 380px) { .onde { flex-direction: column; } .top { width: 100%; } }
   `,
 })
@@ -407,20 +422,41 @@ export default class Inicio {
     return v ? `Gastos lançados ${v > 0 ? '↑' : '↓'} ${Math.abs(v)}% em relação a ${nomeMes(this.mesAnterior())}${this.noMesAtual() ? ' (até hoje)' : ''}` : '';
   });
   // no máximo 2 avisos no topo (o de fechamento conta); dispensado some até o aviso mudar (o id leva o mês)
-  protected avisos = computed(() =>
-    this.insights.avisos().filter((a) => (a.nivel === 'perigo' || a.nivel === 'alerta') && !this.insights.dispensados().includes(a.id)).slice(0, this.mostrarFechamento() ? 1 : 2),
-  );
+  protected avisos = computed(() => {
+    let l = this.insights.avisos().filter((a) => (a.nivel === 'perigo' || a.nivel === 'alerta') && !this.insights.dispensados().includes(a.id));
+    const orc = l.filter((a) => a.id.startsWith('orc100-'));
+    if (orc.length > 1) {
+      const nomes = orc.map((a) => a.titulo.replace('Orçamento estourado: ', '')).join(', ');
+      l = [{ ...orc[0], id: `orc100-todos-${this.s.mes()}-${orc.length}`, titulo: `${orc.length} orçamentos estourados`, texto: nomes }, ...l.filter((a) => !orc.includes(a))];
+      if (this.insights.dispensados().includes(l[0].id)) l = l.slice(1);
+    }
+    return l.slice(0, this.mostrarFechamento() ? 1 : 2);
+  });
+  protected nomeDoMes = computed(() => nomeMes(this.s.mes()).split(' ')[0]);
+  /** sem o ajuste da fatura e sem data futura, que tomavam o topo */
+  protected ultimos = computed(() => this.s.gastosMes().filter((g) => g.data <= hoje() && g.descricao !== 'Ajuste da fatura').slice(0, 5));
   protected cats = computed(() => porCategoria(this.s.gastosMes(), this.s.catMap()));
   /** maiores categorias com a variação contra o mês anterior (como no Resumo) */
   protected topCats = computed(() => {
     const ant = new Map(porCategoria(this.s.gastosMesAnterior(), this.s.catMap()).map((c) => [c.id, c.total]));
     return this.cats().slice(0, 6).map((c) => {
       const a = ant.get(c.id);
-      return { ...c, var: a ? Math.round((c.total / a - 1) * 100) : null };
+      return { ...c, var: a ? Math.round((c.total / a - 1) * 100) : null, varTxt: a ? variacao(c.total, a) : '' };
     });
   });
   protected fatias = computed(() => this.cats().map((c) => ({ nome: c.nome, valor: c.total, cor: c.cor })));
-  protected proximas = computed(() => this.s.contasMes().filter((c) => !c.pago).slice(0, 5));
+  /** No mês atual: tudo que vence nos próximos 30 dias (mesmo depois da virada), por dia de vencimento */
+  protected proximas = computed(() => {
+    const limite = addDias(hoje(), 30);
+    const todas = this.noMesAtual()
+      ? [...this.s.contasMes(), ...this.s.contasSeguinte()].filter((c) => c.vencimento <= limite)
+      : this.s.contasMes();
+    const dias = new Map<string, typeof todas>();
+    for (const c of todas.filter((c) => !c.pago && !c.beneficio_id).sort((a, b) => a.vencimento.localeCompare(b.vencimento))) {
+      dias.set(c.vencimento, [...(dias.get(c.vencimento) ?? []), c]);
+    }
+    return [...dias].map(([data, itens]) => ({ data, itens, total: soma(itens, (c) => c.valor) }));
+  });
   protected beneficios = computed(() =>
     this.s.beneficiosAtivos().map((b) => ({ ...b, saldo: saldoBeneficio(b, this.s.usoBeneficios(), this.s.mes(), this.s.cobrancasBeneficio()).saldo })),
   );

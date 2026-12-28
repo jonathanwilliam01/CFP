@@ -68,6 +68,16 @@ function lerOfx(texto: string): Extrato {
   return montar(brutos, /<CCSTMTRS>/i.test(texto) ? 'ofx-cartao' : 'ofx-conta');
 }
 
+/** "Nubank_2026-11-07.csv": a data é o vencimento, que diz o cartão e o mês da fatura */
+export function faturaDoArquivo<C extends { nome: string; vencimento_dia: number }>(nome: string, cartoes: C[]) {
+  const m = nome.match(/nubank_(\d{4}-\d{2})-(\d{2})/i);
+  if (!m) return null;
+  const dist = (c: C) => Math.abs(c.vencimento_dia - +m[2]);
+  const nu = cartoes.filter((c) => /\bnu/i.test(c.nome));
+  const cartao = (nu.length ? nu : cartoes).filter((c) => dist(c) <= 3).sort((a, b) => dist(a) - dist(b))[0];
+  return cartao ? { cartao, mes: `${m[1]}-01` } : null;
+}
+
 const PAGAMENTO = /pagamento|pagto|pgto/i;
 
 function montar(brutos: { data?: string; titulo?: string; valor: number }[], origem: Origem): Extrato {

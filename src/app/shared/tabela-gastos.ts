@@ -164,7 +164,10 @@ export class TabelaGastos {
         case 'pessoa': return this.s.nomeAutor(g.criado_por);
       }
     };
+    // por data, o ajuste da fatura fica no fim: não é compra
+    const fim = (g: Gasto) => +(col === 'data' && g.descricao === 'Ajuste da fatura');
     return [...this.gastos()].sort((a, b) => {
+      if (fim(a) !== fim(b)) return fim(a) - fim(b);
       const x = chave(a);
       const y = chave(b);
       const r = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'pt-BR');

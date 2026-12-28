@@ -12,13 +12,14 @@ import { ContaFixa } from '../shared/conta-fixa';
 import { AcaoDeslizar, Deslizar } from '../shared/deslizar';
 import { Icon } from '../shared/icon';
 import { Sheet } from '../shared/sheet';
+import { AlvoFixa, ValorFixa } from '../shared/valor-fixa';
 import { Toast } from '../shared/toast';
 import { taxas } from './calc/comum';
 import { Moeda } from '../shared/moeda';
 import { ColunaQuadro, MoverQuadro, Quadro } from '../shared/quadro';
 
 @Component({
-  imports: [NgTemplateOutlet, Moeda, FormsModule, RouterLink, BrlPipe, PrivPipe, DiaPipe, MesPipe, Icon, Sheet, ContaFixa, Deslizar, Quadro],
+  imports: [NgTemplateOutlet, Moeda, FormsModule, RouterLink, BrlPipe, PrivPipe, DiaPipe, MesPipe, Icon, Sheet, ContaFixa, Deslizar, Quadro, ValorFixa],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page" [class.larga]="quadro()">
@@ -37,7 +38,8 @@ import { ColunaQuadro, MoverQuadro, Quadro } from '../shared/quadro';
       @if (contasBase().length) {
         <section class="card resumo">
           <div class="rl">
-            <div><div class="small muted">A pagar</div><b class="grande" [class.neg]="s.resumo().aPagar > 0">{{ s.resumo().aPagar | brl }}</b></div>
+            <div><div class="small muted">A pagar</div><b class="grande" [class.neg]="s.resumo().aPagar > 0">{{ s.resumo().aPagar | brl }}</b>
+              @if (periodoVenc(); as p) { <div class="small muted">Vencem de {{ dm(p.ini) }} a {{ dm(p.fim) }}</div> }</div>
             <div class="small muted dirr">Pago <b class="pos">{{ progresso().pago | brl }}</b><br />de {{ progresso().total | brl }}</div>
           </div>
           <div class="barra" role="progressbar" [attr.aria-valuenow]="progresso().pct" aria-valuemin="0" aria-valuemax="100"><span [style.width.%]="progresso().pct"></span></div>
@@ -102,7 +104,7 @@ import { ColunaQuadro, MoverQuadro, Quadro } from '../shared/quadro';
           }
           <div class="grow">
             <div class="t">{{ c.descricao }}@if (c.tipo === 'fatura' && s.conferida(c.ref_id, c.mes)) { <app-icon class="conf" name="fact_check" [size]="14" title="Conferida com o banco" /> }</div>
-            <div class="s">Vence {{ c.vencimento | dia }}{{ c.media ? ' · pela média' : '' }}{{ c.informado ? ' · valor do mês' : '' }}{{ c.beneficio_id ? ' · ' + beneficioNome(c.beneficio_id) : '' }}{{ c.mes > s.mes() ? ' · paga com o salário deste mês' : c.mes < s.mes() ? ' · de ' + (c.mes | mes: true) : '' }}@if (c.tipo === 'fatura' && reservaCartao().get(c.ref_id); as rv) { · <span class="fl">⚑ +{{ rv | brl }} reservado</span>}</div>
+            <div class="s">Vence {{ c.vencimento | dia }}{{ c.media ? ' · pela média' : '' }}{{ c.informado ? ' · valor do mês' : '' }}{{ c.beneficio_id ? ' · ' + beneficioNome(c.beneficio_id) : '' }}{{ c.mes > s.mes() && !agrupado() ? ' · paga com o salário deste mês' : c.mes < s.mes() ? ' · de ' + (c.mes | mes: true) : '' }}@if (c.tipo === 'fatura' && reservaCartao().get(c.ref_id); as rv) { · <span class="fl">⚑ +{{ rv | brl }} reservado</span>}</div>
           </div>
           <div class="dir">
             <span class="v" [class.riscado]="c.pago">{{ c.valor | brl }}</span>
@@ -223,6 +225,21 @@ import { ColunaQuadro, MoverQuadro, Quadro } from '../shared/quadro';
         <p class="small muted centro">Toque nas contas em aberto para escolher quais pagar de uma vez (com o valor previsto e a data de hoje).</p>
       }
       }
+
+      @if (fixasCartao().length) {
+        <section class="card list">
+          <div class="sh2"><b>Fixas no cartão</b><span class="small muted">toque para mudar o valor do mês</span></div>
+          @for (x of fixasCartao(); track x.id) {
+            <button class="row" type="button" (click)="valorFixa.set(x.alvo)">
+              <span class="ico" [style.background]="x.cor + '22'" [style.color]="x.cor"><app-icon [name]="x.icone" /></span>
+              <div class="grow"><div class="t">{{ x.alvo.rec.descricao }}</div><div class="s">{{ x.cartao }} · fatura {{ x.alvo.mes | mes: true }}{{ x.alvo.informado ? ' · valor do mês' : '' }}</div></div>
+              <span class="v">{{ x.alvo.valor | brl }}</span>
+              <app-icon name="edit" [size]="18" />
+            </button>
+          }
+        </section>
+      }
+      <app-valor-fixa [(alvo)]="valorFixa" />
 
       @if (metas().length || credito().length) {
         <details class="card mais" [open]="verMais()" (toggle)="lembrarMais($event)">
@@ -408,6 +425,7 @@ import { ColunaQuadro, MoverQuadro, Quadro } from '../shared/quadro';
   `,
   styles: `
     .conf { color: var(--ok); vertical-align: -2px; }
+    .sh2 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); }
     a.aviso { color: inherit; text-decoration: none; }
     .list { padding-top: 4px; padding-bottom: 4px; }
     .sec .sh { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 10px; padding: 8px 0 10px; border-bottom: 1px solid var(--line); }
@@ -474,6 +492,25 @@ export default class Contas {
   private toast = inject(Toast);
 
   protected detalhe = signal(false);
+  protected valorFixa = signal<AlvoFixa | null>(null);
+  protected periodoVenc = computed(() => {
+    const d = this.s.contasMes().filter((c) => !c.beneficio_id).map((c) => c.vencimento).sort();
+    return d.length ? { ini: d[0], fim: d[d.length - 1] } : null;
+  });
+  /** contas fixas que entram nas faturas do mês (ração, fórmula...) */
+  protected fixasCartao = computed(() =>
+    this.s.contasMes().filter((c) => c.tipo === 'fatura').flatMap((c) => {
+      const cartao = this.s.cartoes().find((x) => x.id === c.ref_id);
+      if (!cartao) return [];
+      return fixasNaFatura(c.mes, cartao, this.s.recorrenciasPrev(), this.s.pagamentos()).map((f) => {
+        const cat = this.s.catMap().get(f.rec.categoria_id ?? '');
+        return {
+          id: f.id, cartao: cartao.nome, icone: cat?.icone ?? 'repeat', cor: cat?.cor ?? '#94a3b8',
+          alvo: { rec: f.rec, mes: c.mes, valor: f.valor, informado: f.informado } as AlvoFixa,
+        };
+      });
+    }),
+  );
   protected sel = signal<ContaMes | null>(null);
   protected valorPago = '';
   protected pagoEm = hoje();

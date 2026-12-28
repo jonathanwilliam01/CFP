@@ -21,7 +21,7 @@ export interface ItemApp {
 export interface Conciliacao<G extends ItemApp, F extends ItemApp> {
   /** mesmo valor */
   ok: { b: LinhaBanco; g: G }[];
-  /** mesmo nome, valor diferente */
+  /** mesmo nome ou quase o mesmo valor */
   valor: { b: LinhaBanco; g: G }[];
   /** conta fixa do cartão (diferente = preço mudou) */
   fixas: { b: LinhaBanco; f: F; diferente: boolean }[];
@@ -47,6 +47,10 @@ export function parecido(a: string, b: string) {
 const mesmoValor = (a: number, b: number) => Math.abs(a - b) < 0.005;
 const nomeBate = (b: LinhaBanco, g: ItemApp) => parecido(b.descricao, g.descricao) || parecido(b.titulo, g.descricao);
 const parcelaBate = (b: LinhaBanco, g: ItemApp) => b.parcela == null || g.parcela == null || b.parcela === g.parcela;
+
+/** Arredondado à mão ou centavos da parcela: até R$ 1, na mesma parcela ou em até 3 dias */
+const quase = (b: LinhaBanco, g: ItemApp) =>
+  Math.abs(g.valor - b.valor) <= 1 && (b.parcela != null ? b.parcela === g.parcela : Math.abs(diffDias(b.data, g.data)) <= 3);
 
 /** Casa as linhas da fatura do banco com os gastos e as contas fixas da mesma fatura no app */
 export function conciliar<G extends ItemApp, F extends ItemApp>(banco: LinhaBanco[], gastos: G[], fixas: F[]): Conciliacao<G, F> {
@@ -80,11 +84,14 @@ export function conciliar<G extends ItemApp, F extends ItemApp>(banco: LinhaBanc
   }
   resto = semFixa;
 
-  for (const b of resto) {
-    const x = melhor(b, g, (x) => nomeBate(b, x) && parcelaBate(b, x) && Math.sign(x.valor) === Math.sign(b.valor));
-    if (x) r.valor.push({ b, g: x });
-    else r.faltam.push(b);
+  for (const casa of [nomeBate, quase]) {
+    resto = resto.filter((b) => {
+      const x = melhor(b, g, (x) => casa(b, x) && parcelaBate(b, x) && Math.sign(x.valor) === Math.sign(b.valor));
+      if (x) r.valor.push({ b, g: x });
+      return !x;
+    });
   }
+  r.faltam = resto;
 
   r.sobram = g;
   r.fixasSobram = f;

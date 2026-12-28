@@ -71,3 +71,16 @@ export class DiaPipe implements PipeTransform {
     return rotuloDia(v);
   }
 }
+
+/** "▲ 46%"; salto grande (base quase zero) vira diferença em reais */
+export function variacao(atual: number, antes: number) {
+  const p = Math.round((atual / antes - 1) * 100);
+  if (Math.abs(p) > 300) return `${atual > antes ? '+' : '−'}${moeda(Math.abs(atual - antes))}`;
+  return `${p > 0 ? '▲' : '▼'} ${Math.abs(p)}%`;
+}
+
+/** Cor do texto sobre um fundo na cor do cartão */
+export function textoSobre(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return r * 0.299 + g * 0.587 + b * 0.114 > 170 ? '#141b2b' : '#fff';
+}

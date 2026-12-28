@@ -158,8 +158,7 @@ export default class Parcelamentos {
     return this.dados().map((p) => {
       const c = p.cartao_id ? cartoes.get(p.cartao_id) : undefined;
       const mesDa = (i: number) => {
-        const d = addMeses(p.primeira_data, i);
-        return c ? mesFatura(d, c) : inicioMes(d);
+        return c ? addMeses(mesFatura(p.primeira_data, c), i) : inicioMes(addMeses(p.primeira_data, i));
       };
       // parcela de mês passado conta como paga; importada a partir da parcela N não tem as anteriores como gasto
       // antecipação (parcela null) não é parcela: as que ela substituiu contam como pagas

@@ -61,3 +61,11 @@ describe('fixasNaFatura', () => {
     expect(fixasNaFatura('2026-11-01', c, [r], p)[0]).toMatchObject({ valor: 50, informado: false });
   });
 });
+
+it('centavos de diferença e nome diferente: mesmo gasto', () => {
+  const b = { data: '2026-10-06', titulo: 'Auto Center Primos', descricao: 'Auto Center Primos', valor: 197.35, parcela: 1, parcelas: 6 };
+  const g = { id: '1', descricao: 'Pneu carro', valor: 197.33, data: '2026-10-06', parcela: 1 };
+  const r = conciliar([b], [g], []);
+  expect(r.valor).toEqual([{ b, g }]);
+  expect(r.faltam).toEqual([]);
+});

@@ -189,6 +189,11 @@ export class Store {
     contasDoMes(this.mes(), this.recorrenciasPrev(), this.cartoes(), this.gastos(), this.pagamentos(), this.catMap()),
   );
 
+  /** Contas do mês seguinte (já carregado), para mostrar o que vence logo depois da virada */
+  readonly contasSeguinte = computed(() =>
+    contasDoMes(addMeses(this.mes(), 1), this.recorrenciasPrev(), this.cartoes(), this.gastos(), this.pagamentos(), this.catMap()),
+  );
+
   readonly resumo = computed(() =>
     resumoMes(this.mes(), this.gastos(), soma(this.entradasMes(), (e) => e.valor), this.recorrenciasPrev(), this.contasMes(), this.pagamentos(),
       soma(this.orcamentosStatus(), (o) => o.reservado), this.cartoes()),

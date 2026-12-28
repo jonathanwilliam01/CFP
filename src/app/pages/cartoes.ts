@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { addMeses, fechamentoFatura, hoje, mesAtual, mesFatura } from '../core/datas';
-import { BrlPipe, MesPipe, pct, soma } from '../core/formato';
+import { BrlPipe, MesPipe, pct, soma, textoSobre } from '../core/formato';
 import { curvaFatura, faturaDoMes, fixasNaFatura, opcoesRecebimento } from '../core/financas';
 import { Cartao, Recorrencia } from '../core/models';
 import { Store } from '../core/store';
@@ -44,7 +44,7 @@ interface FormCartao {
       <div class="page-head">
         <h1>Cartões</h1>
         <div class="acts">
-          <a class="btn ghost sm" routerLink="/importar"><app-icon name="upload_file" [size]="16" />Importar</a>
+          <a class="btn ghost sm" routerLink="/fatura"><app-icon name="upload_file" [size]="16" />Conferir fatura</a>
           <button class="btn sm" type="button" (click)="novo()"><app-icon name="add" [size]="16" />Novo</button>
         </div>
       </div>
@@ -64,7 +64,7 @@ interface FormCartao {
       <div class="grade-cards">
       @for (c of lista(); track c.cartao.id) {
         <article class="card cc" [class.off]="!c.cartao.ativo">
-          <div class="topo" [style.background]="c.cartao.cor">
+          <div class="topo" [style.background]="c.cartao.cor" [style.color]="textoSobre(c.cartao.cor)">
             <div>
               <b>{{ c.cartao.nome }}</b>
               <small [title]="'Melhor dia de compra: ' + c.fecha + '. Compras no dia do fechamento ou depois vão para a fatura seguinte.' + (c.cartao.fecha_dias ? ' Fecha ' + c.cartao.fecha_dias + ' dias antes do vencimento, então o dia muda conforme o mês.' : '')">Fecha {{ c.fecha }} · vence dia {{ c.cartao.vencimento_dia }}</small>
@@ -174,11 +174,11 @@ interface FormCartao {
   styles: `
     .cc { padding: 0; overflow: hidden; }
     .cc.off { opacity: 0.55; }
-    .topo { color: #fff; padding: 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .topo { padding: 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
     .topo b { display: block; font-size: 1.05rem; }
     .topo small { opacity: 0.9; font-size: 0.78rem; }
     .acts { display: flex; gap: 4px; }
-    .star { background: rgb(255 255 255 / 0.18); border: 0; color: #fff; border-radius: 10px; width: 36px; height: 36px;
+    .star { background: rgb(255 255 255 / 0.18); border: 0; color: inherit; border-radius: 10px; width: 36px; height: 36px;
       font-size: 1.2rem; cursor: pointer; display: grid; place-items: center; }
     .star.on { background: rgb(255 255 255 / 0.32); }
     .corpo { padding: 14px; display: flex; flex-direction: column; gap: 8px; }
@@ -193,8 +193,7 @@ interface FormCartao {
     .mais { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 2px; display: flex; flex-direction: column; gap: 8px; }
     details.mais[open] { display: flex; }
     details.mais[open] > summary { margin-bottom: 4px; }
-    .faturas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 4px 0 8px; }
-    @media (min-width: 720px) { .faturas { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+    .faturas { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; margin: 4px 0 8px; }
     .fat { color: inherit; text-decoration: none; background: var(--card-2); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; }
     .fat small { font-size: 0.7rem; color: var(--ink-2); text-transform: capitalize; font-weight: 600; }
     .fat b { font-size: 0.85rem; }
@@ -210,6 +209,7 @@ interface FormCartao {
 })
 export default class Cartoes {
   protected s = inject(Store);
+  protected textoSobre = textoSobre;
   private toast = inject(Toast);
 
   private futuros = signal<Futuro[]>([]);

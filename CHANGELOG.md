@@ -1,5 +1,22 @@
 # Changelog
 
+## v1.26.12.2 — 2026-12-28
+- Contas fixas no cartão (ração, fórmula...): dá para mudar o valor de um mês em Contas, na Fatura e na importação
+- Início: próximas contas mostra os próximos 30 dias, por vencimento e com o total de cada dia
+- Celular: Cartões e Chat na barra de baixo; calculadora e voz foram para o botão +, sem botões flutuando em cima dos valores
+- Fatura: conferir com o banco ficou no topo e o arquivo do Nubank já escolhe o cartão e o mês
+- Gastos: atalhos por cartão, ajustes da fatura no fim e tabela no computador
+- Início no computador em duas colunas; menu lateral com as telas principais no topo
+- Cartões: nome legível em cor clara; orçamentos estourados em um aviso só; aumentos muito grandes aparecem em reais
+- Fatura: avisa quando o arquivo do banco está incompleto, antes de sugerir ajuste
+- Parcelas no cartão: uma por fatura, sem pular nem dobrar mês (as já lançadas em faturas abertas e futuras foram acertadas)
+- Importar fatura: separa em "Vão entrar", "Confira" e "Já no CFP", mostrando o lançamento do CFP ao lado do que veio do banco
+- Importar fatura do Nubank: o cartão e o mês são escolhidos pelo nome do arquivo (importante para quem tem dois cartões)
+- Importar e Conferir fatura: reconhecem gasto lançado com centavos de diferença ou arredondado, e conta fixa com nome um pouco diferente
+
+## v1.26.12.1 — 2026-12-28
+- Menu do computador: Início fica sempre no topo, acima dos favoritos
+
 ## v1.26.11.19 — 2026-11-23
 - Novo ícone do CFP no app instalado, na aba do navegador e nas telas de entrada
 - Entrar, Criar conta e Nova senha: olho para mostrar ou esconder a senha digitada

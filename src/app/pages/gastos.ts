@@ -72,6 +72,15 @@ function guardar(chave: string, v: string) {
         </button>
       </div>
 
+      @if (s.cartoes().length > 1 && !verFiltros()) {
+        <div class="chips wrap">
+          <button type="button" class="chip" [class.on]="filtro() === 'todos'" (click)="doCartao(null)">Todos</button>
+          @for (c of s.cartoes(); track c.id) {
+            <button type="button" class="chip" [class.on]="filtro() === 'cartao' && cartao() === c.id" (click)="doCartao(c.id)"><i class="dot" [style.background]="c.cor"></i>{{ c.nome }}</button>
+          }
+        </div>
+      }
+
       @if (verFiltros()) {
         <section class="card painel">
           <div class="chips">
@@ -288,6 +297,7 @@ function guardar(chave: string, v: string) {
     .benef { color: var(--ink-3); }
     .clip { color: var(--ink-3); vertical-align: -2px; margin-left: 3px; }
     .filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
     .filtros select { flex: 1 1 160px; min-width: 0; width: auto; }
     .selo { margin-left: 6px; font-size: 0.7rem; font-weight: 700; color: var(--primary); }
     .oculto { cursor: default; }
@@ -387,6 +397,13 @@ export default class Gastos {
   protected cat = signal<string | null>(null);
   protected cartao = signal<string | null>(null);
   protected ocupado = signal(false);
+
+  /** atalho: só as compras de um cartão no mês */
+  doCartao(id: string | null) {
+    this.filtro.set(id ? 'cartao' : 'todos');
+    this.cartao.set(id);
+    this.fatura.set(null);
+  }
   protected dups = computed(() => duplicados(this.s.gastosMes().filter((g) => !this.s.livreDeOutro(g))));
   protected busca = signal('');
   protected tag = signal<string | null>(null);
@@ -450,8 +467,11 @@ export default class Gastos {
     const m = new Map<string, { k: string; rotulo: string; itens: Gasto[]; total: number; data: string }>();
     for (const g of this.lista()) {
       const oculto = this.s.livreDeOutro(g);
+      // ajuste da fatura não é compra: fica junto, no fim
+      const ajuste = modo === 'dia' && g.descricao === 'Ajuste da fatura';
       const k =
-        modo === 'dia' ? g.data
+        ajuste ? ''
+        : modo === 'dia' ? g.data
         : modo === 'pessoa' ? (g.criado_por ?? '')
         : oculto ? 'livre:' + g.criado_por
         : modo === 'categoria' ? (g.categoria_id ?? '')
@@ -459,7 +479,8 @@ export default class Gastos {
       let x = m.get(k);
       if (!x) {
         const rotulo =
-          modo === 'dia' ? rotuloDia(g.data) + (!this.porFatura() && g.data < this.s.mes() ? ' · depois do fechamento' : '')
+          ajuste ? 'Ajustes da fatura'
+          : modo === 'dia' ? rotuloDia(g.data) + (!this.porFatura() && g.data < this.s.mes() ? ' · depois do fechamento' : '')
           : modo === 'pessoa' ? this.s.nomeAutor(g.criado_por)
           : oculto ? 'Dinheiro livre de ' + this.s.nomeAutor(g.criado_por)
           : modo === 'categoria' ? (this.cat_(g)?.nome ?? 'Sem categoria')
@@ -480,7 +501,7 @@ export default class Gastos {
 
   /** Tabela só em tela larga (≥1024px) */
   protected largo = signal(false);
-  protected vista = signal<'lista' | 'tabela'>(lido('cfp.gastos.vista') === 'tabela' ? 'tabela' : 'lista');
+  protected vista = signal<'lista' | 'tabela'>(lido('cfp.gastos.vista') === 'lista' ? 'lista' : 'tabela');
   protected tabela = computed(() => this.largo() && this.vista() === 'tabela');
   mudarVista(v: 'lista' | 'tabela') {
     this.vista.set(v);

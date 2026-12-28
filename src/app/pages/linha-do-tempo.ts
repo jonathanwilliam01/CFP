@@ -249,8 +249,7 @@ export default class LinhaDoTempo {
     for (const p of this.parcelamentos()) {
       const c = p.cartao_id ? cartoes.get(p.cartao_id) : undefined;
       const mesDa = (i: number) => {
-        const d = addMeses(p.primeira_data, i);
-        return c ? mesFatura(d, c) : inicioMes(d);
+        return c ? addMeses(mesFatura(p.primeira_data, c), i) : inicioMes(addMeses(p.primeira_data, i));
       };
       // mesma regra da tela de parcelamentos: paga = não existe mais como gasto de mês atual em diante
       const futuras = this.parcelas().filter((g) => g.parcelamento_id === p.id && g.parcela != null && (g.fatura_mes ?? inicioMes(g.data)) >= atual);

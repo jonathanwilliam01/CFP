@@ -1,6 +1,8 @@
 import { abrir, expect, test } from './apoio';
 
 test('seleção em massa: entra, marca todos e sai sem gravar', async ({ page }) => {
+  // no computador a tabela é o padrão; a seleção é testada na lista
+  await page.addInitScript(() => localStorage.setItem('cfp.gastos.vista', 'lista'));
   await abrir(page, '/gastos');
   const linhas = page.locator('app-deslizar .row');
   test.skip((await linhas.count()) === 0, 'mês sem gastos');
@@ -18,9 +20,11 @@ test('seleção em massa: entra, marca todos e sai sem gravar', async ({ page })
 
 test('filtro por fatura mostra conferência', async ({ page }) => {
   await abrir(page, '/gastos');
-  await page.getByRole('button', { name: /Filtros/ }).click();
-  await page.getByRole('button', { name: 'Cartão' }).click();
-  await page.getByRole('button', { name: /^Fatura de/ }).first().click();
-  const conf = page.locator('.conf');
+  const tela = page.locator('app-shell main');
+  // o painel pode já vir aberto (preferência da conta): clicar de novo fecharia
+  if (!(await tela.locator('.painel').count())) await tela.getByRole('button', { name: /Filtros/ }).click();
+  await tela.getByRole('button', { name: 'Cartão', exact: true }).click();
+  await tela.getByRole('button', { name: /^Fatura de/ }).first().click();
+  const conf = tela.locator('.conf');
   if (await conf.count()) await expect(conf).toContainText('conferidos');
 });

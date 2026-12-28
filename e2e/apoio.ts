@@ -2,6 +2,16 @@ import { Page, expect, test as base } from '@playwright/test';
 
 /** Erros de console e da página durante o teste; ruído de rede externa fica de fora */
 export const test = base.extend<{ erros: string[] }>({
+  // a conta pode ser de verdade: nada é gravado (preferências sincronizadas, favoritos, cadastros)
+  page: async ({ page }, use) => {
+    await page.route(/supabase\.co\/(rest|auth|storage|functions)\//, (r) => {
+      const q = r.request();
+      const leitura = ['GET', 'HEAD', 'OPTIONS'].includes(q.method()) || /auth\/v1\/(token|logout)/.test(q.url())
+        || /rpc\/(uso_beneficios|estou_suspenso|is_admin|colunas_faltando)/.test(q.url());
+      return leitura ? r.continue() : r.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    });
+    await use(page);
+  },
   erros: async ({ page }, use) => {
     const l: string[] = [];
     page.on('console', (m) => m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text()) && l.push(m.text()));

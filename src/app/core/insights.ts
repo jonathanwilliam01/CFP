@@ -2,7 +2,7 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 import { Preferencias } from './preferencias';
 import { addDias, diasNoMes, diffDias, fechamentoFatura, hoje, inicioFatura, mesAtual, mesFatura, nomeMes } from './datas';
 import { aporteMensal, ativaNoMes, dataEntrada, categoriasAcima, categoriasNoRitmo, gastosIncomuns, duplicados, faturaProjetada, fixasNaFatura, porCategoria, reajustesNoMes, saldoBeneficio, variaveisAcima } from './financas';
-import { moeda, pct, soma } from './formato';
+import { moeda, pct, soma, variacao } from './formato';
 import { Chat } from './chat';
 import { Store } from './store';
 
@@ -181,7 +181,7 @@ export class Insights {
     for (const c of atual) {
       const ant = anterior.get(c.id) ?? 0;
       if (ant > 0 && c.total - ant > 50 && c.total / ant >= 1.3)
-        l.push({ icone: 'trending_up', titulo: `${c.nome} subiu ${Math.round((c.total / ant - 1) * 100)}%`, texto: `De ${moeda(ant)} para ${moeda(c.total)} em relação ao mês passado.` });
+        l.push({ icone: 'trending_up', titulo: `${c.nome} subiu ${variacao(c.total, ant).replace('▲ ', '').replace('+', '')}`, texto: `De ${moeda(ant)} para ${moeda(c.total)} em relação ao mês passado.` });
     }
 
     if (r.entradas > 0) {
