@@ -1,15 +1,16 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { addMeses, diasNoMes, hoje, inicioMes, mesAtual, mesFatura, mesesEntre, nomeMes } from '../core/datas';
-import { historicoReajustes } from '../core/financas';
+import { historicoReajustes, parcelasEmAberto } from '../core/financas';
 import { BrlPipe, MesPipe, privado, soma } from '../core/formato';
-import { Gasto, Parcelamento } from '../core/models';
+import { Gasto, Pagamento, Parcelamento } from '../core/models';
 import { Store } from '../core/store';
 import { q, supabase } from '../core/supabase';
 import { Icon } from '../shared/icon';
 import { Toast } from '../shared/toast';
 
-type Parcela = Pick<Gasto, 'id' | 'parcelamento_id' | 'parcela' | 'valor' | 'data' | 'fatura_mes'>;
+type Parcela = Pick<Gasto, 'id' | 'parcelamento_id' | 'parcela' | 'valor' | 'data' | 'fatura_mes' | 'cartao_id'>;
+type Baixa = Pick<Pagamento, 'tipo' | 'ref_id' | 'mes'>;
 
 /** Compromisso com começo e fim: parcelamento ou dívida */
 interface Compromisso {
@@ -238,6 +239,7 @@ export default class LinhaDoTempo {
 
   private parcelamentos = signal<Parcelamento[]>([]);
   private parcelas = signal<Parcela[]>([]);
+  private baixas = signal<Baixa[]>([]);
   /** parcelas pagas em Contas por conta fixa ligada à dívida */
   private pagasConta = signal(new Map<string, number>());
   protected carregado = signal(false);
@@ -251,13 +253,15 @@ export default class LinhaDoTempo {
       const mesDa = (i: number) => {
         return c ? addMeses(mesFatura(p.primeira_data, c), i) : inicioMes(addMeses(p.primeira_data, i));
       };
-      // mesma regra da tela de parcelamentos: paga = não existe mais como gasto de mês atual em diante
-      const futuras = this.parcelas().filter((g) => g.parcelamento_id === p.id && g.parcela != null && (g.fatura_mes ?? inicioMes(g.data)) >= atual);
+      // porMes inclui as já pagas do mês (comprometido); pagas e falta, não
+      const dele = this.parcelas().filter((g) => g.parcelamento_id === p.id && g.parcela != null);
+      const futuras = parcelasEmAberto(dele, this.baixas(), atual);
       const pagas = p.num_parcelas - futuras.length;
       if (pagas >= p.num_parcelas) continue;
       const porMes = new Map<string, number>();
-      for (const g of futuras) {
+      for (const g of dele) {
         const m = g.fatura_mes ?? inicioMes(g.data);
+        if (m < atual) continue;
         porMes.set(m, (porMes.get(m) ?? 0) + g.valor);
       }
       const cat = p.categoria_id ? this.s.catMap().get(p.categoria_id) : undefined;
@@ -433,12 +437,14 @@ export default class LinhaDoTempo {
   private async carregar() {
     try {
       const id = this.s.carteiraId()!;
-      const [dados, parcelas] = await Promise.all([
+      const [dados, parcelas, baixas] = await Promise.all([
         q<Parcelamento[]>(supabase.from('parcelamentos').select('*').eq('carteira_id', id)),
-        q<Parcela[]>(supabase.from('gastos').select('id, parcelamento_id, parcela, valor, data, fatura_mes').eq('carteira_id', id).not('parcelamento_id', 'is', null)),
+        q<Parcela[]>(supabase.from('gastos').select('id, parcelamento_id, parcela, valor, data, fatura_mes, cartao_id').eq('carteira_id', id).not('parcelamento_id', 'is', null)),
+        q<Baixa[]>(supabase.from('pagamentos').select('tipo, ref_id, mes').eq('carteira_id', id).in('tipo', ['fatura', 'parcela']).not('pago_em', 'is', null)),
       ]);
       this.parcelamentos.set(dados);
       this.parcelas.set(parcelas);
+      this.baixas.set(baixas);
       this.carregado.set(true);
     } catch (e) {
       this.toast.erro(e);

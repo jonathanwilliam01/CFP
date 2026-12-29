@@ -605,6 +605,16 @@ export function parcelasDoMes(mes: string, gastos: Gasto[], cartoes: Cartao[]) {
   };
 }
 
+/** Parcelas que faltam pagar: do mês atual em diante, sem a fatura (cartão) ou a própria parcela (débito) baixada */
+export function parcelasEmAberto<T extends Pick<Gasto, 'id' | 'cartao_id' | 'data' | 'fatura_mes'>>(
+  parcelas: T[], baixas: Pick<Pagamento, 'tipo' | 'ref_id' | 'mes'>[], atual: string,
+) {
+  const faturas = new Set(baixas.filter((p) => p.tipo === 'fatura').map((p) => p.ref_id + p.mes));
+  const avulsas = new Set(baixas.filter((p) => p.tipo === 'parcela').map((p) => p.ref_id));
+  return parcelas.filter((g) => (g.fatura_mes ?? inicioMes(g.data)) >= atual
+    && !(g.fatura_mes ? faturas.has(g.cartao_id + g.fatura_mes) : avulsas.has(g.id)));
+}
+
 /** % do mês já passado (só no mês corrente) */
 export const ritmoMes = (mes: string, hoje: string) =>
   inicioMes(hoje) === mes ? Math.round((Number(hoje.slice(8, 10)) / diasNoMes(mes)) * 100) : null;

@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.26.12.3 — 2026-12-29
+- Parcelamentos e Linha do tempo: a parcela conta como paga assim que a fatura do cartão (ou a parcela no boleto/débito) é paga
+
 ## v1.26.12.2 — 2026-12-28
 - Contas fixas no cartão (ração, fórmula...): dá para mudar o valor de um mês em Contas, na Fatura e na importação
 - Início: próximas contas mostra os próximos 30 dias, por vencimento e com o total de cada dia

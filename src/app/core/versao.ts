@@ -8,6 +8,13 @@ export interface Nota {
 
 export const NOTAS: Nota[] = [
   {
+    versao: 'v1.26.12.3',
+    data: '2026-12-29',
+    itens: [
+      'Parcelamentos e Linha do tempo: a parcela conta como paga assim que a fatura do cartão (ou a parcela no boleto/débito) é paga',
+    ],
+  },
+  {
     versao: 'v1.26.12.2',
     data: '2026-12-28',
     itens: [

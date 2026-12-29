@@ -2,10 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { FormsModule } from '@angular/forms';
 import { addMeses, hoje, inicioMes, mesAtual, mesFatura, nomeMes } from '../core/datas';
 import { BrlPipe, MesPipe, moeda, parseValor, pct, soma } from '../core/formato';
-import { Gasto, Parcelamento } from '../core/models';
+import { parcelasEmAberto } from '../core/financas';
+import { Gasto, Pagamento, Parcelamento } from '../core/models';
 import { Moeda } from '../shared/moeda';
 
-type Parcela = Pick<Gasto, 'id' | 'parcelamento_id' | 'parcela' | 'valor' | 'data' | 'fatura_mes'>;
+type Parcela = Pick<Gasto, 'id' | 'parcelamento_id' | 'parcela' | 'valor' | 'data' | 'fatura_mes' | 'cartao_id'>;
+type Baixa = Pick<Pagamento, 'tipo' | 'ref_id' | 'mes'>;
 import { Store } from '../core/store';
 import { q, supabase } from '../core/supabase';
 import { Empilhadas, Pilha } from '../shared/graficos';
@@ -150,6 +152,7 @@ export default class Parcelamentos {
   private dados = signal<Parcelamento[]>([]);
   /** Parcelas que ainda existem como gasto (a excluída some da conta) */
   private parcelas = signal<Parcela[]>([]);
+  private baixas = signal<Baixa[]>([]);
   protected aba = signal<'ativos' | 'fim'>('ativos');
 
   protected lista = computed(() => {
@@ -160,9 +163,9 @@ export default class Parcelamentos {
       const mesDa = (i: number) => {
         return c ? addMeses(mesFatura(p.primeira_data, c), i) : inicioMes(addMeses(p.primeira_data, i));
       };
-      // parcela de mês passado conta como paga; importada a partir da parcela N não tem as anteriores como gasto
+      // parcela de mês passado ou de fatura paga conta como paga; importada a partir da parcela N não tem as anteriores como gasto
       // antecipação (parcela null) não é parcela: as que ela substituiu contam como pagas
-      const futuras = this.parcelas().filter((g) => g.parcelamento_id === p.id && g.parcela != null && (g.fatura_mes ?? inicioMes(g.data)) >= atual);
+      const futuras = parcelasEmAberto(this.parcelas().filter((g) => g.parcelamento_id === p.id && g.parcela != null), this.baixas(), atual);
       const alvo = c ? mesFatura(hoje(), c) : atual;
       const pagas = p.num_parcelas - futuras.length;
       const cat = p.categoria_id ? this.s.catMap().get(p.categoria_id) : undefined;
@@ -314,12 +317,14 @@ export default class Parcelamentos {
   private async carregar() {
     try {
       const id = this.s.carteiraId()!;
-      const [dados, parcelas] = await Promise.all([
+      const [dados, parcelas, baixas] = await Promise.all([
         q<Parcelamento[]>(supabase.from('parcelamentos').select('*').eq('carteira_id', id).order('criado_em', { ascending: false })),
-        q<Parcela[]>(supabase.from('gastos').select('id, parcelamento_id, parcela, valor, data, fatura_mes').eq('carteira_id', id).not('parcelamento_id', 'is', null)),
+        q<Parcela[]>(supabase.from('gastos').select('id, parcelamento_id, parcela, valor, data, fatura_mes, cartao_id').eq('carteira_id', id).not('parcelamento_id', 'is', null)),
+        q<Baixa[]>(supabase.from('pagamentos').select('tipo, ref_id, mes').eq('carteira_id', id).in('tipo', ['fatura', 'parcela']).not('pago_em', 'is', null)),
       ]);
       this.dados.set(dados);
       this.parcelas.set(parcelas);
+      this.baixas.set(baixas);
     } catch (e) {
       this.toast.erro(e);
     }

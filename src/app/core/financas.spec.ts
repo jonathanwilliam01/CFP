@@ -1,4 +1,4 @@
-import { acertoMes, curvaFatura, dataEntrada, decimoTerceiro, avistaOuParcelado, emprestimo, inss, parcelaPrice, quitarDivida, rendimento, salarioLiquido, duplicados, taxaMensal, ajusteOrcamento, categoriasAcima, comprasRecorrentes, depositoNecessario, orcamentosNoMes, metaSobra, inflacaoCasal, precosRepetidos, deducoesIR, proximoRecebimento, simularDepositos, contasDoMes, creditoBeneficios, faturaProjetada, historicoReajustes, inicioFixa, mediaContas, mediasVariaveis, parcelasDoMes, porRecebimento, resumoMes, ritmoMes, saldoBeneficio, saldoDiario, statusOrcamentos, variacaoGastos, variaveisAcima, tempoDeTrabalho, aumentosRecorrentes, reajustesNoMes, previsaoFimMes, gastosIncomuns, categoriasNoRitmo } from './financas';
+import { acertoMes, curvaFatura, dataEntrada, decimoTerceiro, avistaOuParcelado, emprestimo, inss, parcelaPrice, quitarDivida, rendimento, salarioLiquido, duplicados, taxaMensal, ajusteOrcamento, categoriasAcima, comprasRecorrentes, depositoNecessario, orcamentosNoMes, metaSobra, inflacaoCasal, precosRepetidos, deducoesIR, proximoRecebimento, simularDepositos, contasDoMes, creditoBeneficios, faturaProjetada, historicoReajustes, inicioFixa, mediaContas, mediasVariaveis, parcelasDoMes, parcelasEmAberto, porRecebimento, resumoMes, ritmoMes, saldoBeneficio, saldoDiario, statusOrcamentos, variacaoGastos, variaveisAcima, tempoDeTrabalho, aumentosRecorrentes, reajustesNoMes, previsaoFimMes, gastosIncomuns, categoriasNoRitmo } from './financas';
 import { Beneficio, Cartao, Gasto, Pagamento, Recorrencia } from './models';
 
 const cartao = (p: Partial<Cartao> = {}): Cartao => ({
@@ -718,5 +718,18 @@ describe('categoriasNoRitmo', () => {
     expect(categoriasNoRitmo([{ categoria_id: 'm', valor: 500 }], ant, cats, '2026-11-01', '2026-11-10')).toHaveLength(1);
     expect(categoriasNoRitmo([{ categoria_id: 'm', valor: 300 }], ant, cats, '2026-11-01', '2026-11-10')).toHaveLength(0);
     expect(categoriasNoRitmo([{ categoria_id: 'm', valor: 500 }], ant, cats, '2026-11-01', '2026-11-05')).toHaveLength(0);
+  });
+});
+
+describe('parcelas em aberto', () => {
+  it('tira a de fatura paga e a baixada no débito', () => {
+    const l = [
+      gasto({ id: 'a', cartao_id: 'c1', fatura_mes: '2026-12-01' }),
+      gasto({ id: 'b', cartao_id: 'c1', fatura_mes: '2027-01-01' }),
+      gasto({ id: 'c', data: '2026-12-20' }),
+      gasto({ id: 'd', data: '2027-01-20' }),
+    ];
+    const baixas = [pago({ tipo: 'fatura', ref_id: 'c1', mes: '2026-12-01' }), pago({ tipo: 'parcela', ref_id: 'c', mes: '2026-12-01' })];
+    expect(parcelasEmAberto(l, baixas, '2026-12-01').map((g) => g.id)).toEqual(['b', 'd']);
   });
 });
