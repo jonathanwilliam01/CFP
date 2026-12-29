@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.26.12.4 — 2026-12-29
+- Compra parcelada em andamento: informe a parcela atual e escolha a fatura em que ela cai
+- Fatura: mostra os ajustes lançados e deixa removê-los para não contar o mesmo gasto duas vezes
+- Avisos com o app fechado vêm ligados: é só aceitar o pedido de notificação do navegador
+
 ## v1.26.12.3 — 2026-12-29
 - Parcelamentos e Linha do tempo: a parcela conta como paga assim que a fatura do cartão (ou a parcela no boleto/débito) é paga
 

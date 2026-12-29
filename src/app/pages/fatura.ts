@@ -19,6 +19,8 @@ import { AlvoFixa, ValorFixa } from '../shared/valor-fixa';
 type Fixa = ReturnType<typeof fixasNaFatura>[number];
 const TARIFA = /\biof\b|juros|anuidade|tarifa|encargo|multa/i;
 
+const AJUSTE = 'Ajuste da fatura';
+
 @Component({
   imports: [DatePipe, FormsModule, RouterLink, BrlPipe, DiaPipe, MesPipe, Icon, Moeda, ValorFixa],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -86,6 +88,14 @@ const TARIFA = /\biof\b|juros|anuidade|tarifa|encargo|multa/i;
             </div></div>
           }
 
+          @if (ajustes().length) {
+            <div class="aviso alerta"><app-icon class="i" name="exposure" /><div>
+              <div class="t">{{ ajustes().length > 1 ? ajustes().length + ' ajustes' : 'Um ajuste' }} nesta fatura: {{ totalAjustes() | brl }}</div>
+              <div class="s">{{ (diferenca() ?? 0) < 0 ? 'O CFP passou do banco: os gastos lançados já cobrem o ajuste.' : 'Se já lançou os gastos que faltavam, remova para não contar duas vezes.' }}</div>
+              <button type="button" class="btn ghost sm" [disabled]="ocupado()" (click)="removerAjustes()">Remover {{ ajustes().length > 1 ? 'ajustes' : 'ajuste' }}</button>
+            </div></div>
+          }
+
           @if (diferenca() !== null) {
             <div class="lin"><span class="muted">No banco</span><b class="num">{{ totalBanco() | brl }}</b></div>
             <div class="lin"><span class="muted">No CFP{{ banco() ? '' : ' (com saldo anterior)' }}</span><b class="num">{{ (banco() ? total() - anterior() : total()) | brl }}</b></div>
@@ -93,7 +103,7 @@ const TARIFA = /\biof\b|juros|anuidade|tarifa|encargo|multa/i;
               <div class="aviso alerta"><app-icon class="i" [name]="d > 0 ? 'playlist_add' : 'playlist_remove'" /><div>
                 <div class="t">{{ d > 0 ? 'Faltam ' + (d | brl) + ' no CFP' : 'O CFP tem ' + (-d | brl) + ' a mais' }}</div>
                 <div class="s">{{ banco() ? 'Corrija abaixo. Se sobrar diferença (IOF, juros, arredondamento), lance como ajuste.' : 'Abra o arquivo da fatura para achar a diferença ou lance como ajuste.' }}</div>
-                @if (!incompleto()) { <button type="button" class="btn ghost sm" [disabled]="ocupado()" (click)="ajuste(d)">Lançar ajuste de {{ d | brl }}</button> }
+                @if (!incompleto() && !(d < 0 && totalAjustes() > 0)) { <button type="button" class="btn ghost sm" [disabled]="ocupado()" (click)="ajuste(d)">Lançar ajuste de {{ d | brl }}</button> }
               </div></div>
             } @else {
               <div class="aviso sucesso"><app-icon class="i" name="check_circle" /><div><div class="t">Bate com o banco</div></div></div>
@@ -287,6 +297,8 @@ export default class FaturaPage {
   });
   protected fixas = computed(() => (this.c() ? fixasNaFatura(this.mes(), this.c()!, this.s.recorrenciasPrev(), this.pags()) : []));
   protected total = computed(() => soma(this.gastos(), (g) => g.valor) + soma(this.fixas(), (f) => f.valor) + this.anterior());
+  protected ajustes = computed(() => this.gastos().filter((g) => g.descricao === AJUSTE));
+  protected totalAjustes = computed(() => soma(this.ajustes(), (g) => g.valor));
   protected conferidos = computed(() => this.gastos().filter((g) => g.conferido).length);
 
   protected blocos = computed(() => {
@@ -465,8 +477,14 @@ export default class FaturaPage {
   async ajuste(valor: number) {
     const c = this.c()!;
     const categoria_id = await this.categoriaAjuste().catch(() => null);
-    const item = { descricao: 'Ajuste da fatura', categoria_id, valor, data: this.periodo().fim, forma: 'cartao', cartao_id: c.id, parcelar: false, tags: [] };
+    const item = { descricao: AJUSTE, categoria_id, valor, data: this.periodo().fim, forma: 'cartao', cartao_id: c.id, parcelar: false, tags: [] };
     return this.rodar(() => q(supabase.rpc('importar_gastos', { p_carteira: this.s.carteiraId(), p_itens: [item] })), `Ajuste de ${moeda(valor)} lançado`);
+  }
+
+  removerAjustes() {
+    const ids = this.ajustes().map((g) => g.id);
+    this.gastos.update((l) => l.filter((g) => !ids.includes(g.id)));
+    this.s.excluirGastos(ids, ids.length > 1 ? 'Ajustes removidos' : 'Ajuste removido');
   }
 
   usarValor(g: Gasto, b: LinhaBanco) {

@@ -4,6 +4,7 @@ import { addDias, diasNoMes, diffDias, fechamentoFatura, hoje, inicioFatura, mes
 import { aporteMensal, ativaNoMes, dataEntrada, categoriasAcima, categoriasNoRitmo, gastosIncomuns, duplicados, faturaProjetada, fixasNaFatura, porCategoria, reajustesNoMes, saldoBeneficio, variaveisAcima } from './financas';
 import { moeda, pct, soma, variacao } from './formato';
 import { Chat } from './chat';
+import { Push } from './push';
 import { Store } from './store';
 
 export type NivelAviso = 'perigo' | 'alerta' | 'info' | 'sucesso';
@@ -34,6 +35,7 @@ const GERAIS: Dica[] = [
 
 @Injectable({ providedIn: 'root' })
 export class Insights {
+  private push = inject(Push);
   private s = inject(Store);
   private chat = inject(Chat);
   private prefs = inject(Preferencias);
@@ -244,7 +246,18 @@ export class Insights {
   async pedirPermissao() {
     if (typeof Notification === 'undefined') return;
     this.permissao.set(await Notification.requestPermission());
+    // permitir já inscreve o aparelho: sem isso os avisos só saem com o app aberto
+    if (this.permissao() === 'granted' && this.push.disponivel) await this.push.ativar().catch((e) => console.error('push', e));
     if (this.s.pronto()) this.notificarSistema(this.naoLidas());
+  }
+
+  /** Ligado por padrão: quem nunca respondeu recebe o pedido no primeiro toque (o navegador exige um gesto), uma vez por aparelho */
+  pedirNoPrimeiroToque() {
+    if (!this.push.disponivel || this.permissao() !== 'default' || localStorage.getItem('cfp.push.pedido')) return;
+    document.addEventListener('click', () => {
+      localStorage.setItem('cfp.push.pedido', '1');
+      void this.pedirPermissao();
+    }, { once: true, capture: true });
   }
 
   private async notificarSistema(avisos: Aviso[]) {

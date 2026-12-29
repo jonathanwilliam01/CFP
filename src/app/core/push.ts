@@ -4,6 +4,8 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { q, supabase } from './supabase';
 
+const DESLIGADO = 'cfp.push.off';
+
 /** Web Push pela Edge Function push: chat e contas vencendo mesmo com o app fechado */
 @Injectable({ providedIn: 'root' })
 export class Push {
@@ -16,17 +18,36 @@ export class Push {
     if (this.sw.isEnabled) this.sw.subscription.subscribe((s) => this.ativo.set(!!s));
   }
 
-  async ativar() {
-    const s = await this.sw.requestSubscription({ serverPublicKey: environment.vapidPublicKey });
-    const { keys } = s.toJSON();
-    await q(supabase.from('push_inscricoes').upsert({ endpoint: s.endpoint, p256dh: keys!['p256dh'], auth: keys!['auth'] }));
+  /** Ao abrir o app: com a permissão dada, inscreve o aparelho (ou regrava a linha que sumiu), salvo se desligado aqui */
+  async sincronizar() {
+    if (!this.disponivel || globalThis.Notification?.permission !== 'granted' || localStorage.getItem(DESLIGADO)) return;
+    await this.inscrever().catch((e) => console.error('push', e));
   }
 
-  async desativar() {
+  async ativar() {
+    localStorage.removeItem(DESLIGADO);
+    await this.inscrever();
+  }
+
+  /** porEscolha: o usuário desmarcou; sair da conta não impede a inscrição automática depois */
+  async desativar(porEscolha = false) {
+    if (porEscolha) localStorage.setItem(DESLIGADO, '1');
     if (!this.sw.isEnabled) return;
     const s = await firstValueFrom(this.sw.subscription);
     if (!s) return;
     await q(supabase.from('push_inscricoes').delete().eq('endpoint', s.endpoint));
     await this.sw.unsubscribe();
+  }
+
+  private async inscrever() {
+    const antiga = await firstValueFrom(this.sw.subscription);
+    if (antiga) {
+      // sem a linha, o servidor a descartou (endereço morto) ou é de outra conta: reaproveitar não entrega
+      const { data, error } = await supabase.from('push_inscricoes').select('endpoint').eq('endpoint', antiga.endpoint).maybeSingle();
+      if (!error && !data) await this.sw.unsubscribe();
+    }
+    const s = await this.sw.requestSubscription({ serverPublicKey: environment.vapidPublicKey });
+    const { keys } = s.toJSON();
+    await q(supabase.from('push_inscricoes').upsert({ endpoint: s.endpoint, p256dh: keys!['p256dh'], auth: keys!['auth'] }));
   }
 }

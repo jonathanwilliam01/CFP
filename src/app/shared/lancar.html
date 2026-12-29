@@ -64,7 +64,12 @@
           </div>
         </div>
       </div>
-      <p class="hint num">{{ f().parcelas }}x de <b>{{ valorParcela() | brl }}</b></p>
+      <label class="field">
+        <span>Parcela atual (compra já em andamento)</span>
+        <input name="parcelaAtual" type="number" inputmode="numeric" min="1" [max]="f().parcelas"
+          [ngModel]="f().parcelaAtual" (ngModelChange)="set('parcelaAtual', +$event)" />
+      </label>
+      <p class="hint num">{{ f().parcelas }}x de <b>{{ valorParcela() | brl }}</b>@if (f().parcelaAtual > 1) { · lança da {{ f().parcelaAtual }}ª à {{ f().parcelas }}ª }</p>
       @if (f().pagamento === 'debito') {
         <p class="hint">No boleto/débito cada parcela aparece em Contas no dia dela (para marcar como paga) e em Dívidas. Não precisa cadastrar como dívida.</p>
       }
@@ -97,7 +102,7 @@
     }
 
     <div class="field">
-      <span>{{ l.modo() === 'parcelado' ? 'Data da compra / 1ª parcela' : repete() && !cartaoFixa() ? (l.modo() === 'entrada' ? 'Primeiro recebimento' : 'Primeiro vencimento') : 'Data' }}</span>
+      <span>{{ l.modo() === 'parcelado' ? f().parcelaAtual > 1 ? 'Data da parcela atual' : 'Data da compra / 1ª parcela' : repete() && !cartaoFixa() ? (l.modo() === 'entrada' ? 'Primeiro recebimento' : 'Primeiro vencimento') : 'Data' }}</span>
       <div class="data">
         <button type="button" class="chip" [class.on]="f().data === hoje" (click)="set('data', hoje)">Hoje</button>
         <button type="button" class="chip" [class.on]="f().data === ontem" (click)="set('data', ontem)">Ontem</button>
@@ -126,9 +131,17 @@
           }
         </div>
         @if (fatura(); as fm) {
+          @if (l.modo() === 'parcelado') {
+            <label class="field">
+              <span>Fatura da {{ f().parcelaAtual > 1 ? f().parcelaAtual + 'ª' : '1ª' }} parcela</span>
+              <select name="fatura" [ngModel]="fm" (ngModelChange)="set('fatura', $event)">
+                @for (m of faturas(); track m) { <option [value]="m">{{ m | mes }}</option> }
+              </select>
+            </label>
+          }
           <p class="hint">
             Entra na fatura de <b>{{ fm | mes }}</b>
-            @if (melhorDia()) { · <span class="pos">fatura acabou de fechar, ótimo dia</span> }
+            @if (melhorDia() && (l.modo() !== 'parcelado' || (!f().fatura && f().parcelaAtual === 1))) { · <span class="pos">fatura acabou de fechar, ótimo dia</span> }
             @if (livre() !== null) { · limite livre <b [class.neg]="livre()! < parseValor(f().valor)">{{ livre() | brl }}</b> }
           </p>
         } @else if (f().pagamento.startsWith('b:')) {

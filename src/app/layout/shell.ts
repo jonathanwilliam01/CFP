@@ -4,6 +4,7 @@ import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, Ro
 import { filter, map } from 'rxjs';
 import { Admin } from '../core/admin';
 import { Auth } from '../core/auth';
+import { Push } from '../core/push';
 import { Chat } from '../core/chat';
 import { Fila } from '../core/fila';
 import { funcaoDaRota, Funcoes } from '../core/funcoes';
@@ -467,6 +468,8 @@ export class Shell {
   // atalho do ícone (?lancar=gasto), lembrete da noite e compartilhado com o app (sw.js guarda texto e arquivo: ?compartilhado=1;
   // titulo/texto/link na URL ficam para o manifesto antigo instalado)
   constructor() {
+    void inject(Push).sincronizar();
+    this.insights.pedirNoPrimeiroToque();
     // passo a passo sozinho uma vez, só em carteira ainda vazia
     effect(() => {
       const s = this.s;

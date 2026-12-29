@@ -46,7 +46,8 @@ import { Icon } from '../shared/icon';
               @if (i.permissao() === 'denied') {
                 Notificações bloqueadas. Libere nas configurações do navegador para este site.
               } @else {
-                Receba avisos de contas vencendo, orçamentos estourados e faturas fechando.
+                Receba avisos de contas vencendo, orçamentos estourados e faturas fechando. Se o pedido não aparecer,
+                segure o ícone do app → Informações → Notificações.
               }
             </p>
           </div>

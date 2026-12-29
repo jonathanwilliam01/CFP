@@ -933,7 +933,7 @@ export default class Config {
 
   alternarPush() {
     const ativo = this.push.ativo();
-    return this.exec(() => (ativo ? this.push.desativar() : this.push.ativar()), ativo ? 'Avisos desligados' : 'Avisos ligados');
+    return this.exec(() => (ativo ? this.push.desativar(true) : this.push.ativar()), ativo ? 'Avisos desligados' : 'Avisos ligados');
   }
 
   sair() {

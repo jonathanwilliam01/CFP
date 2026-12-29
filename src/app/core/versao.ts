@@ -8,6 +8,15 @@ export interface Nota {
 
 export const NOTAS: Nota[] = [
   {
+    versao: 'v1.26.12.4',
+    data: '2026-12-29',
+    itens: [
+      'Compra parcelada em andamento: informe a parcela atual e escolha a fatura em que ela cai',
+      'Fatura: mostra os ajustes lançados e deixa removê-los para não contar o mesmo gasto duas vezes',
+      'Avisos com o app fechado vêm ligados: é só aceitar o pedido de notificação do navegador',
+    ],
+  },
+  {
     versao: 'v1.26.12.3',
     data: '2026-12-29',
     itens: [

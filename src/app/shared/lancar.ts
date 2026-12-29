@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { addDias, diffDias, hoje, inicioFatura, inicioMes, mesFatura } from '../core/datas';
+import { addDias, addMeses, dataNaFatura, diffDias, hoje, inicioFatura, inicioMes, mesFatura } from '../core/datas';
 import { inicioFixa, saldoBeneficio, tempoDeTrabalho } from '../core/financas';
 import { BrlPipe, MesPipe, moeda, parseValor } from '../core/formato';
 import { Entrada, Forma, Gasto } from '../core/models';
@@ -96,6 +96,10 @@ interface FormLanc {
   data: string;
   pagamento: string;
   parcelas: number;
+  /** compra em andamento: começa nesta parcela */
+  parcelaAtual: number;
+  /** fatura da parcela atual, escolhida à mão ('' = pela data) */
+  fatura: string;
   valorEhTotal: boolean;
   /** vira conta/entrada fixa */
   repete: boolean;
@@ -243,11 +247,20 @@ export class LancarSheet {
     if (v && x > 0) this.set('valor', (Math.round(x * v.cotacao! * (1 + v.iof / 100) * 100) / 100).toFixed(2).replace('.', ','));
   }
 
-  /** Fatura em que a compra (ou 1ª parcela) vai cair */
-  protected fatura = computed(() => {
+  private faturaDaData = computed(() => {
     const f = this.f();
     const c = this.s.cartoes().find((x) => x.id === f.pagamento);
     return c ? mesFatura(f.data, c) : null;
+  });
+  /** Fatura em que a compra (ou a parcela atual) vai cair */
+  protected fatura = computed(() => {
+    const auto = this.faturaDaData();
+    return auto && this.l.modo() === 'parcelado' ? this.f().fatura || auto : auto;
+  });
+  /** o Nubank data a parcela no fim do mês anterior: por isso a fatura pode ser escolhida */
+  protected faturas = computed(() => {
+    const auto = this.faturaDaData();
+    return auto ? [-2, -1, 0, 1].map((n) => addMeses(auto, n)) : [];
   });
 
   /** limite livre do cartão escolhido (só cartão com limite) e se a compra cai logo após o fechamento */
@@ -304,7 +317,7 @@ export class LancarSheet {
 
   private vazio(): FormLanc {
     return {
-      valor: '', descricao: '', categoria_id: null, data: hoje(), pagamento: this.pagamentoPadrao(), parcelas: 2, valorEhTotal: true,
+      valor: '', descricao: '', categoria_id: null, data: hoje(), pagamento: this.pagamentoPadrao(), parcelas: 2, parcelaAtual: 1, fatura: '', valorEhTotal: true,
       repete: this.l.fixa(), variavel: false, anterior: false, fim: '', jaPago: true, tags: this.l.modo() !== 'entrada' ? (this.s.viagemAtiva()?.tag ?? '') : '',
       pagoPor: this.auth.user()?.id ?? '', dividido: true, estorno: false, cofrinho: '', livre: false,
     };
@@ -321,7 +334,8 @@ export class LancarSheet {
   }
 
   set<K extends keyof FormLanc>(k: K, v: FormLanc[K]) {
-    this.f.update((f) => ({ ...f, [k]: v }));
+    // outra data ou cartão: a fatura volta a ser a da data
+    this.f.update((f) => ({ ...f, ...(k === 'data' || k === 'pagamento' ? { fatura: '' } : {}), [k]: v }));
   }
 
   private recente(desc: string) {
@@ -566,10 +580,13 @@ export class LancarSheet {
       const parcela = Math.round(this.valorParcela() * 100) / 100;
       const ultima = f.valorEhTotal ? Math.round((valor - parcela * (f.parcelas - 1)) * 100) / 100 : null;
       const tags = lerTags(f.tags);
+      const c = this.s.cartoes().find((x) => x.id === cartao);
+      const data = c && f.fatura ? dataNaFatura(f.data, f.fatura, c) : f.data;
       return {
         tipo: 'parcelamento',
         params: {
-          p_descricao: descricao, p_categoria: f.categoria_id, p_cartao: cartao, p_valor_parcela: parcela, p_num: f.parcelas, p_primeira: f.data, p_valor_ultima: ultima,
+          p_descricao: descricao, p_categoria: f.categoria_id, p_cartao: cartao, p_valor_parcela: parcela, p_num: f.parcelas, p_primeira: data, p_valor_ultima: ultima,
+          ...(f.parcelaAtual > 1 ? { p_ini: f.parcelaAtual } : {}),
           // p_tags só com marcador: banco sem a migration 024 segue aceitando
           ...(tags.length ? { p_tags: tags } : {}),
         },
@@ -610,6 +627,7 @@ export class LancarSheet {
     const sb = this.saldoBenef();
     if (sb && !f.estorno && valor > sb.saldo + 0.005) return this.toast.erro(`Saldo do ${sb.nome} insuficiente: resta ${moeda(Math.max(0, sb.saldo))}`);
     const modo = this.l.modo();
+    if (modo === 'parcelado' && !(f.parcelaAtual >= 1 && f.parcelaAtual <= f.parcelas)) return this.toast.erro(`Parcela atual: de 1 a ${f.parcelas}`);
     const item = this.editando() ? null : this.novoItem(f, valor);
     this.salvando.set(true);
     try {
@@ -634,7 +652,7 @@ export class LancarSheet {
         if (arq && item.tipo === 'inserir' && item.tabela === 'gastos') await this.comprovanteNovo(item.dados['id'] as string, arq);
         this.toast.ok(
           item.tipo === 'fixa' ? (modo === 'entrada' ? 'Entrada fixa criada' : 'Conta fixa criada')
-          : item.tipo === 'parcelamento' ? `${f.parcelas}x de ${moeda(this.valorParcela())} lançadas` : 'Salvo',
+          : item.tipo === 'parcelamento' ? `${f.parcelas - f.parcelaAtual + 1}x de ${moeda(this.valorParcela())} lançadas` : 'Salvo',
         );
       }
       this.depois(continuar, f);
