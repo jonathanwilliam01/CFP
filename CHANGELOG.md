@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.26.12.5 — 2026-12-29
+- Aparelho sem avisos ativados mostra uma faixa que leva direto ao lugar de ligar
+
 ## v1.26.12.4 — 2026-12-29
 - Compra parcelada em andamento: informe a parcela atual e escolha a fatura em que ela cai
 - Fatura: mostra os ajustes lançados e deixa removê-los para não contar o mesmo gasto duas vezes

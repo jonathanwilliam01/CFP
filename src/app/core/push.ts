@@ -13,6 +13,8 @@ export class Push {
   /** service worker ativo (só no build de produção) e chave VAPID configurada */
   readonly disponivel = this.sw.isEnabled && !!environment.vapidPublicKey;
   readonly ativo = signal(false);
+  /** aparelho sem inscrição depois de sincronizar: o app convida a ativar */
+  readonly semInscricao = signal(false);
 
   constructor() {
     if (this.sw.isEnabled) this.sw.subscription.subscribe((s) => this.ativo.set(!!s));
@@ -20,8 +22,10 @@ export class Push {
 
   /** Ao abrir o app: com a permissão dada, inscreve o aparelho (ou regrava a linha que sumiu), salvo se desligado aqui */
   async sincronizar() {
-    if (!this.disponivel || globalThis.Notification?.permission !== 'granted' || localStorage.getItem(DESLIGADO)) return;
-    await this.inscrever().catch((e) => console.error('push', e));
+    // sem PushManager (iPhone fora do app instalado) não há o que ativar
+    if (!this.disponivel || !('PushManager' in window) || localStorage.getItem(DESLIGADO)) return;
+    if (globalThis.Notification?.permission === 'granted') await this.inscrever().catch((e) => console.error('push', e));
+    this.semInscricao.set(!(await firstValueFrom(this.sw.subscription)));
   }
 
   async ativar() {

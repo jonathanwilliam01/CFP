@@ -8,6 +8,13 @@ export interface Nota {
 
 export const NOTAS: Nota[] = [
   {
+    versao: 'v1.26.12.5',
+    data: '2026-12-29',
+    itens: [
+      'Aparelho sem avisos ativados mostra uma faixa que leva direto ao lugar de ligar',
+    ],
+  },
+  {
     versao: 'v1.26.12.4',
     data: '2026-12-29',
     itens: [

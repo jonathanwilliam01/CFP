@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, afterNextRender, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Auth } from '../core/auth';
 import { Bloqueio } from '../core/bloqueio';
 import { Insights } from '../core/insights';
@@ -215,12 +215,12 @@ import { Whatsapp } from '../shared/whatsapp';
         </details>
       }
 
-      <details class="card mais" [open]="aberto('avisos')" (toggle)="lembrar('avisos', $event)">
+      <details class="card mais" id="cfg-avisos" [open]="aberto('avisos')" (toggle)="lembrar('avisos', $event)">
         <summary><app-icon name="notifications" [size]="18" />Notificações<span class="small muted">{{ resumoAvisos() }}</span></summary>
         <div class="form">
         @switch (insights.permissao()) {
           @case ('granted') { <p class="small tit"><app-icon name="check_circle" [size]="18" />Notificações do navegador ativas.</p> }
-          @case ('denied') { <p class="small muted">Bloqueadas no navegador. Libere nas configurações do site para receber avisos.</p> }
+          @case ('denied') { <p class="small muted">Bloqueadas no navegador. Libere nas configurações do site, ou segure o ícone do app → Informações → Notificações.</p> }
           @default {
             <button class="btn ghost" type="button" (click)="insights.pedirPermissao()" title="Avisos de contas vencendo e orçamentos estourados"><app-icon name="notifications" [size]="18" />Ativar notificações</button>
           }
@@ -230,7 +230,7 @@ import { Whatsapp } from '../shared/whatsapp';
             <input type="checkbox" [checked]="pushComunicados()" (change)="alternarComunicados()" [disabled]="ocupado()" />
             Avisos do app (novidades e comunicados)
           </label>
-          <label class="check">
+          <label class="check" id="cfg-push" [class.chama]="chamaPush() && !push.ativo()">
             <input type="checkbox" [checked]="push.ativo()" (change)="alternarPush()" [disabled]="ocupado()" />
             Avisos com o app fechado (chat, gastos e contas vencendo)
           </label>
@@ -448,6 +448,7 @@ import { Whatsapp } from '../shared/whatsapp';
     .seg { margin-bottom: 6px; }
     .linha .btn { flex: 1; }
     .danger-ink { color: var(--danger); }
+    .chama { outline: 2px solid var(--primary); outline-offset: 4px; border-radius: 6px; }
     .tit { display: flex; align-items: center; gap: 6px; flex: 1; border: 0; background: none; padding: 0; font: inherit; color: var(--ink); cursor: pointer; text-align: left; }
     .bts { display: flex; gap: 8px; flex-wrap: wrap; }
     .btn.off { opacity: 0.5; pointer-events: none; }
@@ -483,6 +484,8 @@ export default class Config {
   minutosBloqueio = 1;
   private toast = inject(Toast);
   private router = inject(Router);
+  /** veio da faixa "Ative os avisos": destaca o checkbox */
+  protected chamaPush = signal(false);
 
   protected ocupado = signal(false);
   protected foto = signal<string | null>(null);
@@ -506,6 +509,12 @@ export default class Config {
 
   constructor() {
     this.bloqueio.bioDisponivel().then((v) => this.bioOk.set(v));
+    if (inject(ActivatedRoute).snapshot.queryParamMap.get('abrir') === 'avisos') {
+      this.chamaPush.set(true);
+      this.abertos.update((a) => ({ ...a, avisos: true }));
+      // depois da rolagem para o topo feita pelo roteador
+      afterNextRender(() => setTimeout(() => (document.getElementById('cfg-push') ?? document.getElementById('cfg-avisos'))?.scrollIntoView({ block: 'center' }), 200));
+    }
     q<{ push_comunicados: boolean } | null>(supabase.from('usuario_prefs').select('push_comunicados').maybeSingle())
       .then((r) => this.pushComunicados.set(r?.push_comunicados !== false))
       .catch(() => undefined);

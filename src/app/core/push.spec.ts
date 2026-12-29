@@ -24,6 +24,7 @@ describe('Push.sincronizar', () => {
     sw.subscription.next(null);
     environment.vapidPublicKey = 'chave';
     vi.stubGlobal('Notification', { permission: 'granted' });
+    vi.stubGlobal('PushManager', class {});
     vi.spyOn(supabase, 'from').mockReturnValue({ upsert, select: () => ({ eq: () => ({ maybeSingle: linha }) }) } as never);
     TestBed.configureTestingModule({ providers: [{ provide: SwPush, useValue: sw }] });
     push = TestBed.inject(Push);
@@ -62,5 +63,18 @@ describe('Push.sincronizar', () => {
     await push.sincronizar();
     expect(sw.unsubscribe).not.toHaveBeenCalled();
     expect(upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('sem inscrição e sem permissão, convida a ativar', async () => {
+    vi.stubGlobal('Notification', { permission: 'default' });
+    await push.sincronizar();
+    expect(upsert).not.toHaveBeenCalled();
+    expect(push.semInscricao()).toBe(true);
+  });
+
+  it('desligado pelo usuário, não convida', async () => {
+    await push.desativar(true);
+    await push.sincronizar();
+    expect(push.semInscricao()).toBe(false);
   });
 });

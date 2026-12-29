@@ -5,6 +5,7 @@ import { filter, map } from 'rxjs';
 import { Admin } from '../core/admin';
 import { Auth } from '../core/auth';
 import { Push } from '../core/push';
+import { ConvitePush } from '../shared/convite-push';
 import { Chat } from '../core/chat';
 import { Fila } from '../core/fila';
 import { funcaoDaRota, Funcoes } from '../core/funcoes';
@@ -37,7 +38,7 @@ import { Menus, PRINCIPAIS } from './menu';
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Avatar, Icon, MesPicker, LancarSheet, Conta, Buscador, Avisos, Calculadora, BloqueioTela, TourView, SairModal, TermosModal, Destaque],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Avatar, Icon, MesPicker, LancarSheet, Conta, Buscador, Avisos, Calculadora, BloqueioTela, TourView, SairModal, TermosModal, Destaque, ConvitePush],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.recolhido]': 'recolhido()', '(document:keydown)': 'atalho($event)', '(document:dragover)': 'arrastando($event)', '(document:dragleave)': 'saiu($event)', '(document:drop)': 'soltou($event)', '(window:scroll)': 'rolou()' },
   template: `
@@ -164,7 +165,7 @@ import { Menus, PRINCIPAIS } from './menu';
     @if (emManutencao()) {
       <div class="manut" role="status"><app-icon name="construction" [size]="18" /> Em manutenção para os usuários</div>
     }
-    <main (touchstart)="toque($event)" (touchmove)="puxando($event)" (touchend)="arrastou($event)"><router-outlet /></main>
+    <main (touchstart)="toque($event)" (touchmove)="puxando($event)" (touchend)="arrastou($event)"><app-convite-push /><router-outlet /></main>
 
     <button class="fab" type="button" aria-label="Lançar (segure para escolher o tipo)" (click)="tocarFab()"
       (pointerdown)="pressionar()" (pointerup)="soltar()" (pointerleave)="soltar()" (pointercancel)="soltar()" (contextmenu)="$event.preventDefault()">
